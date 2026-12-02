@@ -22,7 +22,7 @@ from camera_ai.api import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT = {"adapter": "replay", "source_ref": "fixture://entry-synthetic", "camera_key": "entry"}
-CONTRACT = yaml.safe_load((ROOT / "spec/openapi.m0.yaml").read_text(encoding="utf-8"))
+CONTRACT = yaml.safe_load((ROOT / "docs/spec/openapi.m0.yaml").read_text(encoding="utf-8"))
 
 
 def check_body(response, name):

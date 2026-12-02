@@ -1,6 +1,6 @@
 # Nghiệp vụ và chuyển trạng thái
 
-Tài liệu này quyết định cách chuyển từ ảnh sang sự kiện, tin nhắn và lệnh vật lý. Danh mục yêu cầu nằm trong [SRS](../SPEC.md). Các số ở bảng preset là điểm khởi đầu cho replay; hồ sơ thiết bị đã duyệt sở hữu giá trị vận hành thực tế.
+Tài liệu này quyết định cách chuyển từ ảnh sang sự kiện, tin nhắn và lệnh vật lý. Danh mục yêu cầu nằm trong [SRS](../../SPEC.md). Các số ở bảng preset là điểm khởi đầu cho replay; hồ sơ thiết bị đã duyệt sở hữu giá trị vận hành thực tế.
 
 ## 1. Nguồn, phiên và tính mới
 

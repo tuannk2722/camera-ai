@@ -1,6 +1,6 @@
 # Ma trận nghiệm thu và hướng dẫn triển khai cho agent
 
-Mỗi ca dưới đây xác minh một yêu cầu được định danh trong [SRS](../SPEC.md). Nhiều ca dùng chung fixture nhưng mỗi kết quả phải có bằng chứng riêng. Trạng thái ban đầu của mọi ca sản phẩm là **chưa chạy**. Kiểm cấu trúc spec/JSON/OpenAPI, số đo offline ở bản nháp hay test đạt trong dự án khác đều không phải PASS của sản phẩm này.
+Mỗi ca dưới đây xác minh một yêu cầu được định danh trong [SRS](../../SPEC.md). Nhiều ca dùng chung fixture nhưng mỗi kết quả phải có bằng chứng riêng. Trạng thái ban đầu của mọi ca sản phẩm là **chưa chạy**. Kiểm cấu trúc spec/JSON/OpenAPI, số đo offline ở bản nháp hay test đạt trong dự án khác đều không phải PASS của sản phẩm này.
 
 **Phương pháp:** T = test tự động, D = demo có người quan sát, A = phân tích số liệu, I = kiểm tra artifact/cấu hình, H = test phần cứng hoặc điện thoại thật. Một fixture tổng hợp có thể xác minh quy tắc “không hú”; năng lực nhận ra đúng người ở nhà và đường tự tắt của còi cần bằng chứng thực riêng.
 
@@ -79,14 +79,14 @@ Mỗi ca dưới đây xác minh một yêu cầu được định danh trong [S
 Đứng ở thư mục chứa `SPEC.md`, dùng một môi trường công cụ có `openapi-spec-validator` hỗ trợ OpenAPI 3.1 và `jsonschema[format]` hỗ trợ Draft 2020-12. Các lệnh PowerShell sau chỉ kiểm tài liệu:
 
 ```powershell
-python -m openapi_spec_validator spec/openapi.m0.yaml
+python -m openapi_spec_validator docs/spec/openapi.m0.yaml
 @'
 import json
 from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 
 def read(name):
-    return json.loads((Path("spec") / name).read_text(encoding="utf-8"))
+    return json.loads((Path("docs/spec") / name).read_text(encoding="utf-8"))
 
 schema = read("commissioning.schema.json")
 Draft202012Validator.check_schema(schema)

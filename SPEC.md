@@ -21,11 +21,11 @@ Người lắp đưa phần mềm đến một nhà, kết nối camera hoặc k
 | Đọc khi làm việc gì | Tài liệu sở hữu nội dung |
 |---|---|
 | Chốt phạm vi, mốc, yêu cầu, chủ thể | **SPEC.md**, đặc biệt danh mục yêu cầu mục 4. |
-| Viết tracking, enrollment, bỏ phiếu, phiên, bối cảnh đi cùng và quyết định còi | [Quy tắc nghiệp vụ và chuyển trạng thái](spec/DOMAIN.md) |
-| Viết adapter, API, xác thực, SQLite, outbox, cloud port và PWA | [Hợp đồng thành phần và dữ liệu](spec/INTERFACES.md) · [OpenAPI của lát cắt đầu M0](spec/openapi.m0.yaml) |
-| Viết trình cài tại nhà, bộ đánh giá, đề xuất cấu hình local/cloud và giới hạn tải | [Quy trình đo và nghiệm thu tại nhà](spec/COMMISSIONING.md) · [JSON Schema kết quả](spec/commissioning.schema.json) · [Fixture tổng hợp](spec/commissioning.example.json) |
-| Đóng gói, kiểm tra riêng tư, mất mạng, cập nhật, backup/restore, ngừng sử dụng | [Vận hành và phát hành](spec/OPERATIONS.md) |
-| Chọn một lát cắt để code và xác định khi nào xong | [Ma trận nghiệm thu và hướng dẫn cho agent](spec/VERIFICATION.md) |
+| Viết tracking, enrollment, bỏ phiếu, phiên, bối cảnh đi cùng và quyết định còi | [Quy tắc nghiệp vụ và chuyển trạng thái](docs/spec/DOMAIN.md) |
+| Viết adapter, API, xác thực, SQLite, outbox, cloud port và PWA | [Hợp đồng thành phần và dữ liệu](docs/spec/INTERFACES.md) · [OpenAPI của lát cắt đầu M0](docs/spec/openapi.m0.yaml) |
+| Viết trình cài tại nhà, bộ đánh giá, đề xuất cấu hình local/cloud và giới hạn tải | [Quy trình đo và nghiệm thu tại nhà](docs/spec/COMMISSIONING.md) · [JSON Schema kết quả](docs/spec/commissioning.schema.json) · [Fixture tổng hợp](docs/spec/commissioning.example.json) |
+| Đóng gói, kiểm tra riêng tư, mất mạng, cập nhật, backup/restore, ngừng sử dụng | [Vận hành và phát hành](docs/spec/OPERATIONS.md) |
+| Chọn một lát cắt để code và xác định khi nào xong | [Ma trận nghiệm thu và hướng dẫn cho agent](docs/spec/VERIFICATION.md) |
 
 **Cách đọc quy phạm.** Mỗi dòng có mã yêu cầu ở mục 4 là nghĩa vụ tại mốc ghi trong dòng. “Khi bật” chỉ áp dụng cho tính năng chủ nhà chọn và adapter hỗ trợ. Quy tắc chi tiết thuộc đúng tài liệu trong bảng trên; OpenAPI và JSON Schema quyết định tên trường, kiểu và enum trong phạm vi ghi trên chúng. Quyết định nghiệp vụ thuộc chủ nhà ở bảng dưới. Khi sửa đặc tả, cập nhật cả yêu cầu, hợp đồng liên quan và ca nghiệm thu trong cùng thay đổi. Preset, ví dụ số, tài liệu hãng và bản nghiên cứu là đầu vào để đo. Chúng không tự cấp quyền vận hành tại nhà khác.
 
@@ -59,7 +59,7 @@ Baseline kỹ thuật để triển khai đầu tiên là Python, FastAPI theo m
 
 ## 4. Danh mục yêu cầu
 
-Mốc là lần đầu yêu cầu cần đạt; các mốc sau phải giữ hành vi đó. Với một dòng có hai mốc, phần mở rộng được ghi tường minh. Mã AC dẫn tới một hàng trong [ma trận kiểm chứng](spec/VERIFICATION.md). Mã U chỉ nguồn quyết định ở mục 2.
+Mốc là lần đầu yêu cầu cần đạt; các mốc sau phải giữ hành vi đó. Với một dòng có hai mốc, phần mở rộng được ghi tường minh. Mã AC dẫn tới một hàng trong [ma trận kiểm chứng](docs/spec/VERIFICATION.md). Mã U chỉ nguồn quyết định ở mục 2.
 
 | ID | Mốc · nguồn | Kết quả cần quan sát | Kiểm |
 |---|---|---|---|

@@ -59,7 +59,7 @@ Khởi chạy `codex.cmd` ở gốc repo trên Windows. Repo cung cấp [quy ư�
 
 Mặc định đã chọn là Windows sandbox với `workspace-write`, `on-request` và mạng shell tắt. Venv quản lý dependency Python. Sandbox và chính sách máy kiểm soát quyền thực thi. Token camera, video gia đình và dữ liệu vận hành riêng thuộc máy của chủ nhà. [Sandbox và quyền duyệt của Codex](https://learn.chatgpt.com/docs/agent-approvals-security)
 
-Quy trình dùng trực tiếp SRS, hợp đồng và ma trận AC sẵn có. Mỗi vòng chọn một thay đổi nhỏ, chốt tiêu chí với chủ dự án, chạy test qua entry point thật, review diff rồi mới quyết định merge. Khi có remote GitHub, chủ repo có thể đặt job `verify` và review của người làm điều kiện merge vào `main`. [Đặc tả hệ thống](SPEC.md) · [Ma trận nghiệm thu](spec/VERIFICATION.md) · [Workflow Windows](.github/workflows/ci.yml)
+Quy trình dùng trực tiếp SRS, hợp đồng và ma trận AC sẵn có. Mỗi vòng chọn một thay đổi nhỏ, chốt tiêu chí với chủ dự án, chạy test qua entry point thật, review diff rồi mới quyết định merge. Khi có remote GitHub, chủ repo có thể đặt job `verify` và review của người làm điều kiện merge vào `main`. [Đặc tả hệ thống](SPEC.md) · [Ma trận nghiệm thu](docs/spec/VERIFICATION.md) · [Workflow Windows](.github/workflows/ci.yml)
 
 ## Phạm vi đã kiểm và điểm dừng
 
@@ -69,7 +69,7 @@ Kết quả trên Windows x64, phiên bản đã chạy và snapshot trả về 
 |---|---|
 | SYS-02 / AC-02, CAM-01 / AC-03, phần replay | Fixture đi cùng checkout, có kiểm SHA-256 trước khi mở. Decoder trả pixel, kích thước, sequence, timestamp và epoch. Test phân biệt file thiếu và file bị cắt. [Adapter và danh mục nguồn](camera_ai/replay.py) · [Test frame](tests/test_replay.py) |
 | CAM-02 / AC-04, hai probe tổng hợp | Đếm số lần mở nguồn khi hai probe cùng chạy, hủy một job và kiểm job còn lại vẫn nhận frame đến deadline riêng. [Test vòng đời job](tests/test_jobs.py) |
-| API-01 / AC-41, bốn operation M0 với replay | CLI gọi HTTP thật. Test đối chiếu body với OpenAPI, retry đồng thời, xung đột payload, hủy lặp, lỗi nguồn và khôi phục sau crash. [Hợp đồng M0](spec/openapi.m0.yaml) · [Test HTTP](tests/test_http.py) |
+| API-01 / AC-41, bốn operation M0 với replay | CLI gọi HTTP thật. Test đối chiếu body với OpenAPI, retry đồng thời, xung đột payload, hủy lặp, lỗi nguồn và khôi phục sau crash. [Hợp đồng M0](docs/spec/openapi.m0.yaml) · [Test HTTP](tests/test_http.py) |
 | Tính nhất quán của đặc tả | Validator OpenAPI 3.1, Draft 2020-12 có kiểm format, fixture dương/âm, đường dẫn trong Markdown và đối chiếu ID hai chiều. [Lệnh kiểm](scripts/check_specs.py) |
 
 PyAV cung cấp decoder FFmpeg cho lát cắt này. Script sinh fixture chỉ dùng một dải sáng di chuyển. Model AI chưa tham gia. Các phiên bản Python package dùng cho dev/CI nằm trong [lockfile](requirements-dev.lock). [Script sinh video](scripts/make_fixture.py) · [Thông tin PyAV](https://pypi.org/project/av/)

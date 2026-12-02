@@ -4,8 +4,8 @@ Gateway phục vụ một hộ gia đình. Baseline là Python, FastAPI, SQLite 
 
 ## Trước khi sửa
 
-- Xem trạng thái Git và đọc code ở entry point liên quan. Đọc `SPEC.md` để tìm mốc và mã yêu cầu, rồi đọc hàng AC trong `spec/VERIFICATION.md`.
-- Với nguồn hình hoặc probe, đọc hợp đồng Frame và semantics HTTP trong `spec/INTERFACES.md`. Tên trường, kiểu và enum HTTP M0 theo `spec/openapi.m0.yaml`.
+- Xem trạng thái Git và đọc code ở entry point liên quan. Đọc `SPEC.md` để tìm mốc và mã yêu cầu, rồi đọc hàng AC trong `docs/spec/VERIFICATION.md`.
+- Với nguồn hình hoặc probe, đọc hợp đồng Frame và semantics HTTP trong `docs/spec/INTERFACES.md`. Tên trường, kiểu và enum HTTP M0 theo `docs/spec/openapi.m0.yaml`.
 - Giao mỗi vòng một hành vi quan sát được. Ghi mốc, ID/AC, dữ liệu được phép, ca thành công, ca lỗi và điều kiện dừng. Đặc tả hiện có là nguồn chung giữa các phiên.
 - Nếu thay phạm vi, kiến trúc công khai, hợp đồng lưu trữ hoặc quyền của chủ nhà, trình diff đặc tả và ảnh hưởng để người phụ trách duyệt trước khi triển khai. Với việc đã chốt, tự xử lý chi tiết cục bộ và báo các giả định ảnh hưởng đến kết quả.
 
