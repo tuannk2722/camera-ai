@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Camera AI commissioning report v1",
+  "description": "Immutable evidence for one site and one evaluation scope. Approval and application are separate records.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["report_version", "report_id", "created_at", "site_ref", "scope", "evidence", "candidates", "recommendation"],
+  "properties": {
+    "report_version": {"const": "1.0"},
+    "report_id": {"type": "string", "format": "uuid"},
+    "created_at": {"type": "string", "format": "date-time"},
+    "site_ref": {"$ref": "#/$defs/ref"},
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cameras", "condition", "criteria_rev", "base_config_rev", "gallery_rev", "policy_rev"],
+      "properties": {
+        "cameras": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["camera_ref", "firmware", "placement_rev", "adapter_rev", "stream_profile_ref"],
+            "properties": {
+              "camera_ref": {"$ref": "#/$defs/ref"}, "firmware": {"type": ["string", "null"]},
+              "placement_rev": {"$ref": "#/$defs/ref"}, "adapter_rev": {"$ref": "#/$defs/ref"},
+              "stream_profile_ref": {"$ref": "#/$defs/ref"}
+            }
+          }
+        },
+        "condition": {"$ref": "#/$defs/ref"},
+        "criteria_rev": {"$ref": "#/$defs/ref"}, "base_config_rev": {"$ref": "#/$defs/ref"},
+        "gallery_rev": {"$ref": "#/$defs/ref"}, "policy_rev": {"$ref": "#/$defs/ref"}
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["data_kind", "split", "methods", "dataset_rev", "evidence_refs"],
+      "properties": {
+        "data_kind": {"enum": ["SYNTHETIC", "REAL_VISITS"]},
+        "split": {"enum": ["DEV", "HOLDOUT"]},
+        "methods": {"type": "array", "items": {"enum": ["REPLAY", "LIVE"]}, "minItems": 1, "uniqueItems": true},
+        "dataset_rev": {"$ref": "#/$defs/ref"},
+        "evidence_refs": {"type": "array", "items": {"$ref": "#/$defs/ref"}, "minItems": 1, "uniqueItems": true}
+      }
+    },
+    "candidates": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/candidate"}},
+    "recommendation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action", "selected_id", "reasons", "next_step"],
+      "properties": {
+        "action": {"enum": ["SELECT", "MEASURE_MORE", "OBSERVE_ONLY"]},
+        "selected_id": {"type": ["string", "null"], "minLength": 1},
+        "reasons": {"$ref": "#/$defs/reasons"},
+        "next_step": {"type": "string", "minLength": 1}
+      },
+      "if": {"properties": {"action": {"const": "SELECT"}}},
+      "then": {"properties": {"selected_id": {"$ref": "#/$defs/ref"}}},
+      "else": {"properties": {"selected_id": {"type": "null"}}}
+    }
+  },
+  "if": {"properties": {"recommendation": {"properties": {"action": {"const": "SELECT"}}}}},
+  "then": {
+    "properties": {
+      "evidence": {"properties": {
+        "data_kind": {"const": "REAL_VISITS"}, "split": {"const": "HOLDOUT"},
+        "methods": {"contains": {"const": "LIVE"}}
+      }},
+      "candidates": {"contains": {"properties": {"verdict": {"const": "PASS"}}}}
+    }
+  },
+  "$defs": {
+    "ref": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+    "count": {"type": "integer", "minimum": 0},
+    "nonnegativeOrNull": {"type": ["number", "null"], "minimum": 0},
+    "reasons": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/ref"}},
+    "candidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "mode", "runtime_ref", "model_space", "profile_rev", "capacity", "metrics", "trial_proof_ref", "verdict", "reasons"],
+      "properties": {
+        "id": {"$ref": "#/$defs/ref"}, "mode": {"enum": ["LOCAL", "CROP_CLOUD", "FRAME_CLOUD"]},
+        "runtime_ref": {"$ref": "#/$defs/ref"}, "model_space": {"$ref": "#/$defs/ref"}, "profile_rev": {"$ref": "#/$defs/ref"},
+        "capacity": {
+          "type": "object", "additionalProperties": false,
+          "required": ["active_cameras", "peak_people_per_camera", "peak_people_total", "gallery_people", "gallery_templates"],
+          "properties": {
+            "active_cameras": {"type": "integer", "minimum": 1},
+            "peak_people_per_camera": {"$ref": "#/$defs/count"}, "peak_people_total": {"$ref": "#/$defs/count"},
+            "gallery_people": {"$ref": "#/$defs/count"}, "gallery_templates": {"$ref": "#/$defs/count"}
+          }
+        },
+        "metrics": {
+          "type": "object", "additionalProperties": false,
+          "required": ["all_visits", "correct_identity_policy_all", "face_eligible", "known_visits", "known_eligible", "known_correct_eligible", "known_correct_all", "unregistered_visits", "alone_visits", "alone_eligible", "alone_event_correct", "alone_event_correct_all", "false_known_on_guest", "wrong_known_name", "protected_visits", "forbidden_siren", "display_observations", "display_p95_ms", "frame_age_p95_ms", "inference_upload_bytes"],
+          "properties": {
+            "all_visits": {"$ref": "#/$defs/count"}, "correct_identity_policy_all": {"$ref": "#/$defs/count"}, "face_eligible": {"$ref": "#/$defs/count"},
+            "known_visits": {"$ref": "#/$defs/count"}, "known_eligible": {"$ref": "#/$defs/count"},
+            "known_correct_eligible": {"$ref": "#/$defs/count"}, "known_correct_all": {"$ref": "#/$defs/count"}, "unregistered_visits": {"$ref": "#/$defs/count"},
+            "alone_visits": {"$ref": "#/$defs/count"}, "alone_eligible": {"$ref": "#/$defs/count"}, "alone_event_correct": {"$ref": "#/$defs/count"}, "alone_event_correct_all": {"$ref": "#/$defs/count"},
+            "false_known_on_guest": {"$ref": "#/$defs/count"}, "wrong_known_name": {"$ref": "#/$defs/count"},
+            "protected_visits": {"$ref": "#/$defs/count"}, "forbidden_siren": {"$ref": "#/$defs/count"},
+            "display_observations": {"$ref": "#/$defs/count"}, "display_p95_ms": {"$ref": "#/$defs/nonnegativeOrNull"},
+            "frame_age_p95_ms": {"$ref": "#/$defs/nonnegativeOrNull"}, "inference_upload_bytes": {"$ref": "#/$defs/count"}
+          },
+          "if": {"properties": {"display_observations": {"const": 0}}},
+          "then": {"properties": {"display_p95_ms": {"type": "null"}}},
+          "else": {"properties": {"display_p95_ms": {"type": "number", "minimum": 0}}}
+        },
+        "trial_proof_ref": {"anyOf": [{"$ref": "#/$defs/ref"}, {"type": "null"}]},
+        "verdict": {"enum": ["PASS", "FAIL", "UNMEASURED"]},
+        "reasons": {"$ref": "#/$defs/reasons"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"mode": {"const": "LOCAL"}}},
+          "then": {"properties": {"trial_proof_ref": {"type": "null"}, "metrics": {"properties": {"inference_upload_bytes": {"const": 0}}}}}
+        },
+        {
+          "if": {"properties": {"mode": {"enum": ["CROP_CLOUD", "FRAME_CLOUD"]}, "verdict": {"const": "PASS"}}},
+          "then": {"properties": {"trial_proof_ref": {"$ref": "#/$defs/ref"}}}
+        },
+        {
+          "if": {"properties": {"verdict": {"const": "PASS"}}},
+          "then": {"properties": {"metrics": {"properties": {"false_known_on_guest": {"const": 0}, "forbidden_siren": {"const": 0}}}}}
+        }
+      ]
+    }
+  }
+}

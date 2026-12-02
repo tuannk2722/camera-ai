@@ -1,0 +1,179 @@
+openapi: 3.1.1
+info:
+  title: Camera AI — chẩn đoán nguồn tại máy nhà
+  version: 0.1.0
+  description: >
+    Lát cắt M0 cho local operator. Source reference phải được cấp ở máy nhà
+    trước khi gọi. Mỗi probe chỉ đọc nguồn, sống độc lập với camera service đang
+    chạy, dùng chung upstream nếu cùng cấu hình và không phát thông báo/còi.
+    Các use case web tiếp theo được mô tả trong INTERFACES.md.
+servers:
+  - url: /
+security:
+  - operatorToken: []
+paths:
+  /health/live:
+    get:
+      operationId: getLiveness
+      summary: Tiến trình còn trả lời
+      security: []
+      responses:
+        '200':
+          description: Liveness của tiến trình, kể cả khi chưa có camera.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: {const: alive}
+  /api/v1/probes:
+    post:
+      operationId: startSourceProbe
+      summary: Tạo hoặc truy hồi job theo khóa idempotency
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 8, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProbeInput'}
+            examples:
+              replay:
+                value: {camera_key: example-entry, adapter: replay, source_ref: 'fixture://entry-synthetic', duration_s: 10}
+              rtsp:
+                value: {camera_key: example-entry, adapter: rtsp, source_ref: 'secret://entry-read', transport: udp, duration_s: 30}
+      responses:
+        '202':
+          description: Trả cùng job nếu lặp cùng key và payload trong 24 giờ.
+          headers:
+            Location:
+              required: true
+              description: Đường đọc job thuộc gateway.
+              schema: {type: string, format: uri-reference}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Probe'}
+        '401': {$ref: '#/components/responses/ProblemResponse'}
+        '403': {$ref: '#/components/responses/ProblemResponse'}
+        '409': {$ref: '#/components/responses/ProblemResponse'}
+        '422': {$ref: '#/components/responses/ProblemResponse'}
+        '429': {$ref: '#/components/responses/ProblemResponse'}
+        '503': {$ref: '#/components/responses/ProblemResponse'}
+  /api/v1/probes/{probe_id}:
+    parameters:
+      - name: probe_id
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getSourceProbe
+      summary: Đọc trạng thái và thống kê mới nhất của job
+      responses:
+        '200': {$ref: '#/components/responses/ProbeResponse'}
+        '401': {$ref: '#/components/responses/ProblemResponse'}
+        '403': {$ref: '#/components/responses/ProblemResponse'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+    delete:
+      operationId: cancelSourceProbe
+      summary: Ngừng phép đo, giữ kết quả terminal đã tồn tại
+      responses:
+        '200': {$ref: '#/components/responses/ProbeResponse'}
+        '401': {$ref: '#/components/responses/ProblemResponse'}
+        '403': {$ref: '#/components/responses/ProblemResponse'}
+        '404': {$ref: '#/components/responses/ProblemResponse'}
+components:
+  securitySchemes:
+    operatorToken:
+      type: http
+      scheme: bearer
+      description: Token scoped cho công cụ loopback M0, không chuyển tới PWA hoặc camera.
+  responses:
+    ProbeResponse:
+      description: Snapshot của job, không có URL camera hoặc ảnh.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Probe'}
+    ProblemResponse:
+      description: Mã HTTP thực và status trong body trùng nhau.
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    ProbeInput:
+      type: object
+      additionalProperties: false
+      required: [camera_key, adapter, source_ref]
+      properties:
+        camera_key: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        adapter: {type: string, enum: [rtsp, replay]}
+        source_ref: {type: string, maxLength: 180}
+        transport: {type: string, enum: [udp, tcp]}
+        duration_s: {type: integer, minimum: 1, maximum: 1800, default: 30}
+      allOf:
+        - if: {properties: {adapter: {const: rtsp}}}
+          then:
+            required: [transport]
+            properties: {source_ref: {pattern: '^secret://[A-Za-z0-9_-]+$'}}
+          else:
+            not: {required: [transport]}
+            properties: {source_ref: {pattern: '^fixture://[A-Za-z0-9_-]+$'}}
+    Probe:
+      type: object
+      additionalProperties: false
+      required: [id, camera_key, state, created_at, reason, stats]
+      properties:
+        id: {type: string, format: uuid}
+        camera_key: {type: string, pattern: '^[a-z0-9][a-z0-9_-]{0,63}$'}
+        state: {type: string, enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, CANCELLED]}
+        created_at: {type: string, format: date-time}
+        reason:
+          type: [string, 'null']
+          enum: [null, DURATION_REACHED, END_OF_FILE, AUTH_FAILED, OPEN_TIMEOUT, READ_TIMEOUT, DECODE_FAILED, NO_VALID_FRAME, SOURCE_UNAVAILABLE, PROBE_INTERRUPTED, OPERATOR_CANCELLED]
+        stats: {$ref: '#/components/schemas/ProbeStats'}
+      allOf:
+        - if: {properties: {state: {const: SUCCEEDED}}}
+          then:
+            properties:
+              reason: {enum: [DURATION_REACHED, END_OF_FILE]}
+              stats:
+                properties:
+                  valid_frames: {minimum: 1}
+                  width: {type: integer, minimum: 1}
+                  height: {type: integer, minimum: 1}
+                  first_frame_ms: {type: number, minimum: 0}
+        - if: {properties: {state: {const: FAILED}}}
+          then:
+            properties:
+              reason: {enum: [AUTH_FAILED, OPEN_TIMEOUT, READ_TIMEOUT, DECODE_FAILED, NO_VALID_FRAME, SOURCE_UNAVAILABLE, PROBE_INTERRUPTED]}
+        - if: {properties: {state: {const: CANCELLED}}}
+          then: {properties: {reason: {const: OPERATOR_CANCELLED}}}
+        - if: {properties: {state: {enum: [QUEUED, RUNNING]}}}
+          then: {properties: {reason: {type: 'null'}}}
+    ProbeStats:
+      type: object
+      additionalProperties: false
+      required: [elapsed_ms, valid_frames, invalid_frames, width, height, first_frame_ms]
+      properties:
+        elapsed_ms: {type: number, minimum: 0}
+        valid_frames: {type: integer, minimum: 0}
+        invalid_frames: {type: integer, minimum: 0}
+        width: {type: [integer, 'null'], minimum: 1}
+        height: {type: [integer, 'null'], minimum: 1}
+        first_frame_ms: {type: [number, 'null'], minimum: 0}
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: {type: string, format: uri-reference}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        detail: {type: string}
+        code:
+          type: string
+          examples: [UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, IDEMPOTENCY_CONFLICT, RESOURCE_BUSY, VALIDATION_FAILED, RATE_LIMITED, SERVICE_UNAVAILABLE]
+        request_id: {type: string, minLength: 1}

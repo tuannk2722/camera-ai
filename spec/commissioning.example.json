@@ -1,0 +1,48 @@
+{
+  "report_version": "1.0",
+  "report_id": "11b4bf2a-26eb-474a-ad55-afcd915bd2cf",
+  "created_at": "2026-12-02T00:00:00Z",
+  "site_ref": "synthetic-site",
+  "scope": {
+    "cameras": [
+      {"camera_ref": "fixture-entry", "firmware": null, "placement_rev": "fixture-layout-1", "adapter_rev": "replay-1", "stream_profile_ref": "fixture-stream"}
+    ],
+    "condition": "DAY",
+    "criteria_rev": "pilot-fixture-1",
+    "base_config_rev": "cfg-1",
+    "gallery_rev": "gallery-empty",
+    "policy_rev": "policy-1"
+  },
+  "evidence": {
+    "data_kind": "SYNTHETIC",
+    "split": "DEV",
+    "methods": ["REPLAY"],
+    "dataset_rev": "synthetic-empty",
+    "evidence_refs": ["fixture-empty-scene"]
+  },
+  "candidates": [
+    {
+      "id": "local-cpu",
+      "mode": "LOCAL",
+      "runtime_ref": "fixture-runtime",
+      "model_space": "fixture-space",
+      "profile_rev": "local-1",
+      "capacity": {"active_cameras": 1, "peak_people_per_camera": 0, "peak_people_total": 0, "gallery_people": 0, "gallery_templates": 0},
+      "metrics": {
+        "all_visits": 0, "correct_identity_policy_all": 0, "face_eligible": 0, "known_visits": 0, "known_eligible": 0,
+        "known_correct_eligible": 0, "known_correct_all": 0, "unregistered_visits": 0, "alone_visits": 0, "alone_eligible": 0, "alone_event_correct": 0, "alone_event_correct_all": 0,
+        "false_known_on_guest": 0, "wrong_known_name": 0, "protected_visits": 0, "forbidden_siren": 0,
+        "display_observations": 0, "display_p95_ms": null, "frame_age_p95_ms": null, "inference_upload_bytes": 0
+      },
+      "trial_proof_ref": null,
+      "verdict": "UNMEASURED",
+      "reasons": ["NO_REAL_VISITS", "EMPTY_GALLERY"]
+    }
+  ],
+  "recommendation": {
+    "action": "MEASURE_MORE",
+    "selected_id": null,
+    "reasons": ["FIELD_HOLDOUT_REQUIRED"],
+    "next_step": "Đăng ký người có đồng ý và thu lượt thật độc lập tại vị trí lắp."
+  }
+}
