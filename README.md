@@ -63,6 +63,8 @@ Quy trình dùng trực tiếp SRS, hợp đồng và ma trận AC sẵn có. M�
 
 ## Phạm vi đã kiểm và điểm dừng
 
+Kết quả trên Windows x64, phiên bản đã chạy và snapshot trả về từ CLI nằm trong [biên bản replay M0](docs/verification/m0-replay.md).
+
 | Phạm vi | Bằng chứng có thể chạy lại |
 |---|---|
 | SYS-02 / AC-02, CAM-01 / AC-03, phần replay | Fixture đi cùng checkout, có kiểm SHA-256 trước khi mở. Decoder trả pixel, kích thước, sequence, timestamp và epoch. Test phân biệt file thiếu và file bị cắt. [Adapter và danh mục nguồn](camera_ai/replay.py) · [Test frame](tests/test_replay.py) |
