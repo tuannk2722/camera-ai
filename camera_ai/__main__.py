@@ -1,0 +1,74 @@
+import argparse
+import json
+import logging
+import os
+from pathlib import Path
+import sys
+from time import sleep
+from uuid import UUID, uuid4
+
+import httpx
+
+
+def main():
+    for output in (sys.stdout, sys.stderr):
+        if not output.isatty():
+            output.reconfigure(encoding="utf-8")
+    parser = argparse.ArgumentParser(description="Camera AI · M0 replay")
+    parser.add_argument("--port", type=int, default=8765)
+    commands = parser.add_subparsers(dest="command", required=True)
+    serve = commands.add_parser("serve", help="Mở gateway trên 127.0.0.1")
+    serve.add_argument("--state-dir", type=Path, default=Path(".state"))
+    serve.add_argument("--trace-frames", action="store_true")
+    probe = commands.add_parser("probe", help="Đo fixture và in snapshot JSON cuối")
+    probe.add_argument("--source-ref", default="fixture://entry-synthetic")
+    probe.add_argument("--camera-key", default="example-entry")
+    probe.add_argument("--duration-s", default=30, type=int)
+    probe.add_argument("--key", help="Dùng lại khóa để retry cùng job trong 24 giờ")
+    probe.add_argument("--no-wait", action="store_true")
+    for name in ("get", "cancel"):
+        commands.add_parser(name).add_argument("id", type=UUID)
+    args = parser.parse_args()
+    token = os.environ.get("CAMERA_AI_OPERATOR_TOKEN")
+    if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
+        parser.error("Cần đặt CAMERA_AI_OPERATOR_TOKEN thành chuỗi ASCII in được, không có khoảng trắng.")
+    if not 1 <= args.port <= 65535:
+        parser.error("Port phải thuộc khoảng 1–65535.")
+    if args.command == "serve":
+        import uvicorn
+        from .api import create_app
+
+        if args.trace_frames:
+            logging.basicConfig(level=logging.INFO)
+            logging.getLogger("camera_ai.replay").setLevel(logging.DEBUG)
+        app = create_app(args.state_dir / "probes.sqlite3", token)
+        uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
+        return 0
+
+    try:
+        with httpx.Client(base_url=f"http://127.0.0.1:{args.port}", trust_env=False,
+                          headers={"Authorization": f"Bearer {token}"}, timeout=5) as client:
+            if args.command == "probe":
+                response = client.post("/api/v1/probes", json={
+                    "adapter": "replay", "camera_key": args.camera_key,
+                    "source_ref": args.source_ref, "duration_s": args.duration_s,
+                }, headers={"Idempotency-Key": args.key or str(uuid4())})
+                while response.is_success and not args.no_wait:
+                    snapshot = response.json()
+                    if snapshot["state"] not in {"QUEUED", "RUNNING"}:
+                        break
+                    sleep(0.1)
+                    response = client.get(f"/api/v1/probes/{snapshot['id']}")
+            else:
+                path = f"/api/v1/probes/{args.id}"
+                response = client.get(path) if args.command == "get" else client.delete(path)
+            result = response.json()
+            print(json.dumps(result, ensure_ascii=True))
+            return int(not response.is_success or result.get("state") == "FAILED")
+    except (httpx.HTTPError, ValueError):
+        print("Gateway loopback không trả về kết quả hợp lệ.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
