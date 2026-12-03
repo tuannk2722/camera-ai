@@ -11,6 +11,8 @@ Gateway phục vụ một hộ gia đình. Baseline là Python, FastAPI, SQLite 
 
 ## Trong một vòng
 
+Với tính năng mới, dùng skill `brainstorming` của Superpowers để trình thiết kế dựa trên SRS và chốt các lựa chọn còn mở. Dùng `test-driven-development` khi thực hiện và `verification-before-completion` để đối chiếu tuyên bố với kết quả chạy. Cách cài plugin nằm trong `README.md`.
+
 1. Đọc đặc tả và thống nhất kế hoạch ngắn với người giao việc. Giữ một agent và một nhánh cho một thay đổi có thể review độc lập.
 2. Viết hoặc chọn phép thử thể hiện hành vi cần có. Kiểm tra nó bắt được lỗi trước khi viết phần sửa.
 3. Chạy lệnh thực qua CLI hoặc HTTP và kiểm cả đường lỗi. Dùng môi trường và các lệnh trong `README.md`.

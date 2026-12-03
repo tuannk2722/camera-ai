@@ -14,14 +14,16 @@ def main():
     for output in (sys.stdout, sys.stderr):
         if not output.isatty():
             output.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Camera AI · M0 replay")
+    parser = argparse.ArgumentParser(description="Camera AI · M0 source probe")
     parser.add_argument("--port", type=int, default=8765)
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="Mở gateway trên 127.0.0.1")
     serve.add_argument("--state-dir", type=Path, default=Path(".state"))
+    serve.add_argument("--secrets-file", type=Path, help="File JSON riêng của tài khoản gateway, đường dẫn tuyệt đối ngoài repo")
     serve.add_argument("--trace-frames", action="store_true")
     probe = commands.add_parser("probe", help="Đo fixture và in snapshot JSON cuối")
     probe.add_argument("--source-ref", default="fixture://entry-synthetic")
+    probe.add_argument("--transport", choices=("udp", "tcp"), help="Bắt buộc với secret://")
     probe.add_argument("--camera-key", default="example-entry")
     probe.add_argument("--duration-s", default=30, type=int)
     probe.add_argument("--key", help="Dùng lại khóa để retry cùng job trong 24 giờ")
@@ -41,7 +43,7 @@ def main():
         if args.trace_frames:
             logging.basicConfig(level=logging.INFO)
             logging.getLogger("camera_ai.replay").setLevel(logging.DEBUG)
-        app = create_app(args.state_dir / "probes.sqlite3", token)
+        app = create_app(args.state_dir / "probes.sqlite3", token, secrets_file=args.secrets_file)
         uvicorn.run(app, host="127.0.0.1", port=args.port, access_log=False, proxy_headers=False)
         return 0
 
@@ -49,10 +51,15 @@ def main():
         with httpx.Client(base_url=f"http://127.0.0.1:{args.port}", trust_env=False,
                           headers={"Authorization": f"Bearer {token}"}, timeout=5) as client:
             if args.command == "probe":
-                response = client.post("/api/v1/probes", json={
-                    "adapter": "replay", "camera_key": args.camera_key,
+                body = {
+                    "adapter": "rtsp" if args.source_ref.startswith("secret://") else "replay",
+                    "camera_key": args.camera_key,
                     "source_ref": args.source_ref, "duration_s": args.duration_s,
-                }, headers={"Idempotency-Key": args.key or str(uuid4())})
+                }
+                if args.transport:
+                    body["transport"] = args.transport
+                response = client.post("/api/v1/probes", json=body,
+                                       headers={"Idempotency-Key": args.key or str(uuid4())})
                 while response.is_success and not args.no_wait:
                     snapshot = response.json()
                     if snapshot["state"] not in {"QUEUED", "RUNNING"}:
