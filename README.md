@@ -103,4 +103,6 @@ Kết quả trên Windows x64, phiên bản đã chạy và snapshot trả về 
 
 PyAV cung cấp decoder FFmpeg cho lát cắt này. Script sinh fixture chỉ dùng một dải sáng di chuyển. Model AI chưa tham gia. Các phiên bản Python package dùng cho dev/CI nằm trong [lockfile](requirements-dev.lock). [Script sinh video](scripts/make_fixture.py) · [Thông tin PyAV](https://pypi.org/project/av/)
 
-**Điểm duyệt tiếp theo** là chạy probe đọc trên đúng camera và firmware mà chủ nhà cho phép. UDP/TCP đã có phép kiểm tổng hợp. HIL camera, preview và AI dùng chung upstream còn ở trạng thái `NOT_RUN`. [Test RTSP loopback](tests/test_rtsp_loopback.py)
+**Đã chốt vòng đo nguồn M0.** Khi bàn giao, ghi riêng theo model, firmware và điều kiện mạng ba khả năng: đọc được hình, xem đồng thời bằng app hãng và tự phục hồi sau gián đoạn. Trên Uho-S2E đã thử, gateway đọc được luồng chính 1080p qua UDP và TCP. App hãng mất kết nối khi máy tính đang đọc luồng và xem lại được sau khi dừng luồng đó. Phục hồi trên camera thật còn ở trạng thái `NOT_RUN`; phần này được đối chiếu lại khi nghiệm thu thiết bị. [Biên bản Uho-S2E](docs/verification/m0-uho-s2e.md) · [Bằng chứng reconnect tổng hợp](docs/verification/m0-rtsp.md)
+
+**Vòng phát triển tiếp theo** là phiên giám sát cục bộ ở M1 (SES-01 / AC-07). Lát cắt đầu tiên cho phép bắt đầu một phiên có thời hạn, dừng thủ công và kiểm tra phiên kết thúc khi hết giờ. [Lộ trình và tiêu chí nghiệm thu](docs/spec/VERIFICATION.md)
