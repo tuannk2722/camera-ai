@@ -36,13 +36,13 @@ class RtspInput(ProbeInput):
     transport: Literal["udp", "tcp"]
 
 
-def create_app(db_path: Path, token: str) -> FastAPI:
+def create_app(db_path: Path, token: str, *, secrets_file: Path | None = None) -> FastAPI:
     if not token or not token.isascii() or any(c.isspace() for c in token):
         raise ValueError("Cần token vận hành ASCII hợp lệ.")
 
     @asynccontextmanager
     async def lifespan(app):
-        app.state.jobs = Jobs(db_path)
+        app.state.jobs = Jobs(db_path, secrets_file=secrets_file)
         try:
             yield
         finally:

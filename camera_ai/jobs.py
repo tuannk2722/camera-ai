@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Iterator
-from contextlib import closing
+from contextlib import aclosing, closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 import json
@@ -13,6 +13,7 @@ from time import monotonic, time
 from uuid import uuid4
 
 from .replay import CATALOG, Frame, SourceError, read_frames
+from .rtsp import rtsp_frames
 
 
 log = logging.getLogger("camera_ai.replay")
@@ -29,17 +30,19 @@ class Problem(Exception):
 @dataclass
 class ActiveProbe:
     snapshot: dict
-    source: tuple[str, str]
+    source: tuple[str, str, str]
     started: float
     deadline: float
     timer: asyncio.TimerHandle
 
 
 class Jobs:
-    def __init__(self, path: Path, reader: Callable[[Path, str], Iterator[Frame]] = read_frames):
+    def __init__(self, path: Path, reader: Callable[[Path, str], Iterator[Frame]] = read_frames,
+                 *, secrets_file: Path | None = None):
         self.reader = reader
+        self.secrets_file = secrets_file
         self.active: dict[str, ActiveProbe] = {}
-        self.readers: dict[tuple[str, str], asyncio.Task] = {}
+        self.readers: dict[tuple[str, str, str], asyncio.Task] = {}
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=1, isolation_level=None)
         try:
@@ -66,14 +69,17 @@ class Jobs:
             if row[0] != payload:
                 raise Problem(409, "IDEMPOTENCY_CONFLICT")
             return json.loads(row[1])
-        if request["adapter"] != "replay":
+        if request["adapter"] == "rtsp" and self.secrets_file is None:
             raise Problem(503, "SERVICE_UNAVAILABLE")
         if len(self.active) >= MAX_ACTIVE:
             raise Problem(429, "RATE_LIMITED")
 
         job_id = str(uuid4())
         camera = request["camera_key"]
-        source = (camera, request["source_ref"])
+        source = (camera, request["source_ref"], request.get("transport", ""))
+        for existing, task in self.readers.items():
+            if existing[:2] == source[:2] and not task.done() and (existing != source or task.cancelling()):
+                raise Problem(409, "RESOURCE_BUSY")
         snapshot = {
             "id": job_id, "camera_key": camera, "state": "QUEUED", "reason": None,
             "created_at": datetime.fromtimestamp(now, UTC).isoformat(),
@@ -87,9 +93,15 @@ class Jobs:
         duration = request["duration_s"]
         timer = loop.call_later(duration, self.finish, job_id, "DURATION_REACHED")
         self.active[job_id] = ActiveProbe(snapshot, source, started, started + duration, timer)
-        if source not in self.readers:
-            self.readers[source] = loop.create_task(self._stream(source))
+        if source not in self.readers or self.readers[source].done():
+            task = loop.create_task(self._stream(source))
+            self.readers[source] = task
+            task.add_done_callback(lambda done: self._reader_done(source, done))
         return snapshot
+
+    def _reader_done(self, source, task):
+        if self.readers.get(source) is task:
+            del self.readers[source]
 
     def get(self, job_id: str) -> dict:
         row = self.db.execute("SELECT snapshot FROM probes WHERE id=?", (job_id,)).fetchone()
@@ -101,7 +113,7 @@ class Jobs:
         self.db.execute("UPDATE probes SET snapshot=? WHERE id=?",
                         (json.dumps(snapshot), snapshot["id"]))
 
-    def subscribers(self, source: tuple[str, str]) -> list[ActiveProbe]:
+    def subscribers(self, source: tuple[str, str, str]) -> list[ActiveProbe]:
         return [job for job in self.active.values() if job.source == source]
 
     def finish(self, job_id: str, reason: str) -> dict:
@@ -124,27 +136,33 @@ class Jobs:
         del self.active[job_id]
         job.timer.cancel()
         if not self.subscribers(job.source):
-            task = self.readers.pop(job.source, None)
+            task = self.readers.get(job.source)
             if task and task is not asyncio.current_task():
                 task.cancel()
         return snap
 
-    async def _stream(self, source: tuple[str, str]):
-        camera, ref = source
+    async def _replay(self, camera, ref):
+        if ref not in CATALOG:
+            raise SourceError("SOURCE_UNAVAILABLE")
+        with closing(self.reader(CATALOG[ref], camera)) as frames:
+            start = monotonic()
+            first_pts = None
+            for frame in frames:
+                if frame.source_pts is not None and frame.time_base is not None:
+                    pts = float(frame.source_pts * frame.time_base)
+                    if first_pts is None:
+                        first_pts = pts
+                    await asyncio.sleep(max(0, start + pts - first_pts - monotonic()))
+                yield frame
+
+    async def _stream(self, source: tuple[str, str, str]):
+        camera, ref, transport = source
         reason = "PROBE_INTERRUPTED"
         try:
-            if ref not in CATALOG:
-                raise SourceError("SOURCE_UNAVAILABLE")
-            with closing(self.reader(CATALOG[ref], camera)) as frames:
-                start = monotonic()
-                first_pts = None
-                for frame in frames:
-                    # Replay at the recorded cadence. Delivery never buffers later frames.
-                    if frame.source_pts is not None and frame.time_base is not None:
-                        pts = float(frame.source_pts * frame.time_base)
-                        if first_pts is None:
-                            first_pts = pts
-                        await asyncio.sleep(max(0, start + pts - first_pts - monotonic()))
+            frames = (rtsp_frames(self.secrets_file, ref, camera, transport) if transport
+                      else self._replay(camera, ref))
+            async with aclosing(frames):
+                async for frame in frames:
                     now = monotonic()
                     log.debug("camera=%s epoch=%s seq=%d pts=%s time_base=%s size=%dx%d received_mono_ms=%.3f received_at=%s",
                               camera, frame.stream_epoch, frame.sequence, frame.source_pts,

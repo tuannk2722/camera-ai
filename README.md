@@ -1,6 +1,6 @@
 # Camera AI cho hộ gia đình
 
-Gateway local đang có lát cắt replay đầu tiên của M0. Từ PowerShell, người vận hành tạo một job qua CLI, theo dõi hoặc hủy qua HTTP, rồi đọc thống kê giải mã. Fixture trong repo có 24 frame tổng hợp 64 × 48, mã hóa FFV1 trong Matroska ở 12 frame/s. Lát cắt này chạy offline sau khi cài các dependency.
+Gateway local M0 đọc được replay và RTSP thủ công. Từ PowerShell, người vận hành tạo một job qua CLI, theo dõi hoặc hủy qua HTTP, rồi đọc thống kê giải mã. Fixture trong repo có 24 frame tổng hợp 64 × 48, mã hóa FFV1 trong Matroska ở 12 frame/s.
 
 ## Chạy từ checkout mới
 
@@ -53,7 +53,36 @@ Invoke-RestMethod -Method Get -Uri ($base + $job.Headers['Location']) -Headers $
 
 API M0 có một site và một quyền operator cục bộ. CLI gửi request đến cùng gateway. Hai job đang đo cùng camera và nguồn dùng chung một bộ đọc, mỗi job đếm frame từ lúc tham gia. Giới hạn cho vòng dev là 16 job đang hoạt động. SQLite giữ khóa retry và kết quả ít nhất 24 giờ. Sau khi tiến trình mất đột ngột, job dở dang kết thúc với `PROBE_INTERRUPTED`.
 
+### Cấp nguồn RTSP trên Windows
+
+Chạy bằng tài khoản Windows sẽ mở gateway. Chọn một tên cho mỗi nguồn và nhập URL RTSP vào prompt ẩn. Công cụ tạo file JSON mới trên ổ cục bộ, ngoài repo, với ACL riêng cho tài khoản hiện tại. URL có thể gồm credential đã được chủ nhà cấp. Để thay danh mục, tạo file mới và khởi động lại gateway với đường dẫn mới.
+
+```powershell
+$sources = Join-Path $env:LOCALAPPDATA 'CameraAI/private/sources.json'
+.\.venv\Scripts\python.exe -m camera_ai.source_setup $sources entry
+.\.venv\Scripts\python.exe -m camera_ai serve --secrets-file $sources
+```
+
+Đặt token operator cho hai cửa sổ như hướng dẫn ở trên. Ở cửa sổ operator, chọn transport tường minh theo nguồn. CLI gửi cùng hợp đồng POST như replay.
+
+```powershell
+.\.venv\Scripts\python.exe -m camera_ai probe --camera-key entry --source-ref secret://entry --transport udp --duration-s 30
+```
+
+Gateway kiểm owner và quyền file trước khi đọc. Nếu chưa cấu hình provider, API trả 503 trước khi nhận job. Nếu đã cấp job và alias thiếu, file sai quyền hoặc URI không hợp lệ, kết quả là `FAILED / SOURCE_UNAVAILABLE`. Cùng camera, alias và transport chia sẻ một bộ đọc. Đổi transport trong lúc bộ đọc đó đang hoạt động trả 409. Mỗi kết nối có hạn mở 4 giây và hạn chờ frame 3 giây. Khi gặp lỗi kết nối tạm thời, gateway mở lại tối đa hai lần trong thời lượng job, với backoff và jitter. Sau khi kết nối lại hoặc đổi kích thước ảnh, frame bắt đầu epoch mới. M0 dùng frame gray8 cho probe với giới hạn 4096 × 2160.
+
+### Kiểm RTSP bằng nguồn tổng hợp
+
+Phép kiểm tích hợp tùy chọn dùng FFmpeg có encoder libx264 trên PATH và MediaMTX. Máy dev dùng FFmpeg 9.0.2 và MediaMTX 1.22.0 Windows amd64. SHA-256 của zip MediaMTX là `31442c7b06f99a5c1804b3f06d1627583981b0489ed752bc29935635c80ed479`. Test tự mở các tiến trình trên loopback, dùng UDP 29240–29241 và cổng TCP tạm rồi dừng chúng. [MediaMTX 1.22.0](https://github.com/bluenviron/mediamtx/releases/tag/v1.22.0)
+
+```powershell
+$env:CAMERA_AI_TEST_MEDIAMTX = Join-Path $env:LOCALAPPDATA 'CameraAI/dev-tools/mediamtx/1.22.0/mediamtx.exe'
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
 ## Làm việc với Codex
+
+Repo dùng plugin Superpowers cho vòng thiết kế và kiểm chứng. Trên Windows, cài cho tài khoản Codex bằng `codex.cmd plugin add superpowers@openai-curated --json`, rồi mở phiên Codex ở gốc repo. Đối chiếu trường `version` trong kết quả cài với revision marketplace đã kiểm `981b02c0` (manifest Superpowers `6.3.0`). Lệnh cài từ marketplace có thể trả bản mới hơn; khi nâng cấp, đọc lại skill và script thay đổi trước khi dùng. [Nguồn gói đã kiểm](https://github.com/openai/plugins/tree/981b02c0c44058b595f3b4180002c3ae3c806d40/plugins/superpowers)
 
 Khởi chạy `codex.cmd` ở gốc repo trên Windows. Repo cung cấp [quy ước cho agent](AGENTS.md) và [cấu hình Codex](.codex/config.toml). Codex đọc hướng dẫn theo cây thư mục khi bắt đầu phiên. Cấu hình project áp dụng cho project đã được đánh dấu tin cậy. Mở `/status` ở đầu phiên để xem cấu hình thực tế. [Hướng dẫn AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) · [Cấu hình project](https://learn.chatgpt.com/docs/config-file/config-basic)
 
@@ -74,4 +103,4 @@ Kết quả trên Windows x64, phiên bản đã chạy và snapshot trả về 
 
 PyAV cung cấp decoder FFmpeg cho lát cắt này. Script sinh fixture chỉ dùng một dải sáng di chuyển. Model AI chưa tham gia. Các phiên bản Python package dùng cho dev/CI nằm trong [lockfile](requirements-dev.lock). [Script sinh video](scripts/make_fixture.py) · [Thông tin PyAV](https://pypi.org/project/av/)
 
-**Điểm duyệt tiếp theo** là adapter RTSP đọc thủ công, kho `secret://`, timeout và epoch khi reconnect. Bản replay trả `503 SERVICE_UNAVAILABLE` cho yêu cầu RTSP hợp lệ trước khi cấp job. HIL camera, vận chuyển UDP/TCP, preview và AI dùng chung upstream vẫn ở trạng thái `NOT_RUN`. Chủ nhà sẽ chọn camera và cấp quyền đọc cục bộ khi đến vòng này.
+**Điểm duyệt tiếp theo** là chạy probe đọc trên đúng camera và firmware mà chủ nhà cho phép. UDP/TCP đã có phép kiểm tổng hợp. HIL camera, preview và AI dùng chung upstream còn ở trạng thái `NOT_RUN`. [Test RTSP loopback](tests/test_rtsp_loopback.py)
