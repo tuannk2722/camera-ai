@@ -35,7 +35,22 @@ def main():
     session.add_argument("--key", help="Dùng lại khóa để lấy cùng phiên và thời hạn")
     commands.add_parser("session-status", help="Xem trạng thái phiên").add_argument("id", type=UUID)
     commands.add_parser("session-stop", help="Dừng phiên theo ID").add_argument("id", type=UUID)
+    commands.add_parser("replay-result-check", help="Kiểm kết quả worker AC-08 bằng replay cô lập")
     args = parser.parse_args()
+    if args.command == "replay-result-check":
+        import asyncio
+        from .jobs import Problem
+        from .replay import SourceError
+        from .replay_result_check import run_check
+
+        try:
+            results = asyncio.run(run_check())
+        except (Problem, SourceError) as exc:
+            print(json.dumps({"code": exc.code if isinstance(exc, Problem) else exc.reason}))
+            return 1
+        print(json.dumps(results))
+        return int(any(row["published"] != int(case in ("valid", "new_epoch"))
+                       for case, row in results.items()))
     token = os.environ.get("CAMERA_AI_OPERATOR_TOKEN")
     if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
         parser.error("Cần đặt CAMERA_AI_OPERATOR_TOKEN thành chuỗi ASCII in được, không có khoảng trắng.")
