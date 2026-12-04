@@ -39,7 +39,7 @@ flowchart TD
 | Source adapter | RTSP/NVR hoặc replay; health, timeout, ngừng, reconnect | `Frame` bất biến, key nguồn và thống kê thu nhận. ONVIF tùy chọn trả URI/capability rồi chuyển về cùng đường đọc. |
 | Video hub | Một upstream cho mỗi stream đã chọn, cấp frame cho preview/AI/recorder | Reader chậm có queue hữu hạn riêng. Thêm người xem không mở thêm camera. Frame cho AI là ảnh nguồn. Preview JPEG ban đầu; WebRTC/HLS có thể thêm qua adapter khi đã đo codec/trễ. |
 | Scheduler và engine | Chọn frame/track, transform tọa độ, suy luận local hoặc cloud | `ObservationBatch` cùng bằng chứng chất lượng. Model thread/process có vòng đời rõ, một camera lỗi không làm sai track camera khác. |
-| Gallery + matcher | Mẫu theo model-space và revision của nhà | Kết quả quan sát KNOWN/UNREGISTERED/UNRESOLVED và reason. Cloud không sở hữu gallery hoặc quyền bật còi. |
+| Gallery + matcher | Mẫu theo model-space và revision của nhà | Kết quả KNOWN/UNREGISTERED/UNRESOLVED và reason cho từng mặt trên frame. KNOWN gắn ID người quen với bbox mặt ngay khi commit hợp lệ. Cloud không sở hữu gallery hoặc quyền bật còi. |
 | Policy | Tổng hợp các quan sát thành lượt, quyết định thông báo/còi | `VisitDecision` thuần, xác định lại được từ cùng đầu vào, không I/O mạng/DB. |
 | Storage + delivery/control | Commit, outbox, quota, worker gửi và điều khiển | Bản ghi có khóa chống trùng, TTL, trạng thái provider/thiết bị và khả năng hủy. STOP vật lý ưu tiên theo [nghiệp vụ](DOMAIN.md). |
 | PWA và công cụ lắp | Hiển thị, thao tác theo quyền, chẩn đoán, phê duyệt | Dùng dịch vụ ứng dụng chung; UI không tự kết luận danh tính, truy cập RTSP bằng mật khẩu camera hoặc đẩy lệnh còi từ cache. |

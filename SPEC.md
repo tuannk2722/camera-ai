@@ -71,8 +71,8 @@ Mốc là lần đầu yêu cầu cần đạt; các mốc sau phải giữ hàn
 | CAM-04 | M0/M2 · U2 | Lưu năng lực theo tính năng/firmware/bằng chứng. M2 hỗ trợ thêm một họ thiết bị hoặc đầu ghi thực qua preset/adapter và xác minh đúng kênh. | AC-06 |
 | SES-01 | M1/M3 · U5,U8 | Có bắt đầu/dừng/phiên có hạn ở M1; lịch hoặc 24/7 ở M3. Khi mất điện, STOP hoặc hết giờ phải tuân thủ bảng phiên. | AC-07 |
 | SES-02 | M1 · U3,U4 | Công bố inference chỉ khi camera, epoch, session, revision, thời gian và phạm vi còn hợp lệ ở thời điểm commit. | AC-08 |
-| VIS-01 | M1 · U3,U7 | Ghép mặt với một track hợp lệ trên ảnh nguồn, đánh giá chất lượng, xử lý công bằng, trả nguyên nhân khi thiếu mặt, mơ hồ hoặc quá tải. | AC-09 |
-| VIS-02 | M1 · U3 | So khớp giữa các danh tính phân biệt và bỏ phiếu trên frame khác nhau của cùng track; luôn có đường trả về chưa xác định. | AC-10 |
+| VIS-01 | M1 · U3,U7 | Xét từng mặt trên ảnh nguồn kể cả khi thiếu body hoặc có nhiều người. Đánh giá chất lượng, ghép với track khi đủ căn cứ, cấp lượt công bằng và trả nguyên nhân khi thiếu mặt, mơ hồ hoặc quá tải. | AC-09 |
+| VIS-02 | M1 · U3 | Trả danh tính người quen cho từng mặt ngay ở frame đạt tiêu chí so khớp giữa các danh tính phân biệt. Xác nhận danh tính cho lượt bằng phiếu trên các frame khác nhau của cùng track. | AC-10 |
 | ENR-01 | M1 · U1,U3 | Người có quyền đăng ký bằng camera thật, xem tiến độ/lý do loại mẫu, commit hoặc hủy staging; retry không nhân đôi hồ sơ. | AC-11 |
 | ENR-02 | M1 · U1,U3 | Đổi tên, bổ sung, xóa/rút mẫu và thay model xử lý đúng revision, model-space và lượt đang chạy; mẫu rút hết hiệu lực ngay. | AC-12 |
 | POL-01 | M1 · U3,U4 | Phiên quan sát chỉ mô phỏng. Trong phiên giám sát, các ca quen/chưa rõ/ngoài vùng/không đủ bằng chứng tuân bảng quyết định. | AC-13 |

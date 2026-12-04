@@ -37,6 +37,7 @@ def main():
     commands.add_parser("session-stop", help="Dừng phiên theo ID").add_argument("id", type=UUID)
     commands.add_parser("replay-result-check", help="Kiểm kết quả worker AC-08 bằng replay cô lập")
     commands.add_parser("replay-geometry-check", help="Kiểm tọa độ khung AC-09 trên replay tổng hợp")
+    commands.add_parser("replay-face-check", help="Kiểm danh tính từng mặt trên frame replay đầu tiên")
     args = parser.parse_args()
     if args.command == "replay-geometry-check":
         from .replay import SourceError
@@ -49,20 +50,25 @@ def main():
             return 1
         print(json.dumps(boxes))
         return int(not passed)
-    if args.command == "replay-result-check":
+    if args.command in ("replay-result-check", "replay-face-check"):
         import asyncio
         from .jobs import Problem
         from .replay import SourceError
-        from .replay_result_check import run_check
 
         try:
-            results = asyncio.run(run_check())
+            if args.command == "replay-face-check":
+                from .replay_face_check import run_check
+                results, passed = asyncio.run(run_check())
+            else:
+                from .replay_result_check import run_check
+                results = asyncio.run(run_check())
+                passed = all(row["published"] == int(case in ("valid", "new_epoch"))
+                             for case, row in results.items())
         except (Problem, SourceError) as exc:
             print(json.dumps({"code": exc.code if isinstance(exc, Problem) else exc.reason}))
             return 1
         print(json.dumps(results))
-        return int(any(row["published"] != int(case in ("valid", "new_epoch"))
-                       for case, row in results.items()))
+        return int(not passed)
     token = os.environ.get("CAMERA_AI_OPERATOR_TOKEN")
     if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
         parser.error("Cần đặt CAMERA_AI_OPERATOR_TOKEN thành chuỗi ASCII in được, không có khoảng trắng.")

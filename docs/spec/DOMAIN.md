@@ -32,12 +32,12 @@ Mọi biến cố có khóa `(site_id, camera_id, session_id, stream_epoch)`. M�
 
 **So một quan sát.** Matching nhận vector hữu hạn, norm khác 0, đúng chiều và model-space. Chuẩn hóa L2; điểm mỗi danh tính bằng cosine cao nhất trong các mẫu của chính người đó. Gọi `s1` và `s2` là hai điểm đứng đầu của **hai danh tính**. Xếp hạng ổn định; đồng điểm giữa hai danh tính không đủ margin. Áp dụng theo thứ tự:
 
-1. Nếu không có người hợp lệ, chất lượng thiếu, crop gán cho nhiều body, cạnh tranh track hoặc vector không hợp lệ → `UNRESOLVED` và reason.
-2. Nếu `s1 >= accept` và (chỉ có một danh tính hoặc `s1 - s2 >= margin`) → phiếu KNOWN cho đúng ID.
+1. Nếu gallery rỗng, crop không tách được một mặt để so, chất lượng mặt thiếu hoặc vector không hợp lệ → `UNRESOLVED` và reason.
+2. Nếu `s1 >= accept` và (chỉ có một danh tính hoặc `s1 - s2 >= margin`) → trả ngay KNOWN và ID cho mặt đó ở frame hiện tại sau kiểm SES-02. Xét độc lập từng mặt tách được, kể cả khi khung không thấy body hoặc các body chồng nhau.
 3. Nếu `s1 < reject` → phiếu UNREGISTERED. Tại đúng `reject` chưa đủ căn cứ để bỏ phiếu khách.
 4. Còn lại → UNRESOLVED. Kiểm cấu hình `-1 <= reject < accept <= 1`, margin dương; không bù thiếu chất lượng bằng hạ ngưỡng trong lúc vận hành.
 
-**Theo dõi và bỏ phiếu.** Giữ tọa độ trên frame nguồn, clip crop trong biên thật, dùng phép biến đổi ngược khi letterbox/đổi kích thước. Tâm body theo vùng cho thông tin vị trí. Một mặt không ghép được duy nhất có thể dùng để hướng dẫn đăng ký nhưng không đủ cấp quyền “đi cùng”/hú còi. Mỗi camera có lịch cấp việc cho track lâu nhất chưa được xét. Bằng chứng dùng các frame nguồn khác nhau trong cửa sổ vote, cùng track, epoch, revision và có span thời gian đủ dài; render lại hay retry cũng là cùng frame. Mâu thuẫn nhiều ID người quen hoặc quen/khách trong cửa sổ đang dùng phải làm quyết định chưa rõ cho tới khi có chuỗi bằng chứng nhất quán mới. Mất track, nhảy epoch hoặc hết tuổi bằng chứng thì hết quyền hành động. [OpenCV YuNet/SFace](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html)
+**Theo dõi và bỏ phiếu.** Giữ tọa độ trên frame nguồn, clip crop trong biên thật, dùng phép biến đổi ngược khi letterbox/đổi kích thước. Tâm body theo vùng cho thông tin vị trí. Chỉ chuyển kết quả của mặt thành phiếu cho một track khi ghép được duy nhất với track đó. Kết quả KNOWN của mặt vẫn hiển thị tại khung mặt khi liên kết body còn mơ hồ. Xét bối cảnh đi cùng và tác động dựa trên lượt đã đủ bằng chứng. Mỗi camera có lịch cấp việc cho track lâu nhất chưa được xét. Bằng chứng dùng các frame nguồn khác nhau trong cửa sổ vote, cùng track, epoch, revision và có span thời gian đủ dài; render lại hay retry cũng là cùng frame. Mâu thuẫn nhiều ID người quen hoặc quen/khách trong cửa sổ đang dùng phải làm quyết định chưa rõ cho tới khi có chuỗi bằng chứng nhất quán mới. Mất track, nhảy epoch hoặc hết tuổi bằng chứng thì hết quyền hành động. [OpenCV YuNet/SFace](https://docs.opencv.org/4.x/d0/dd4/tutorial_dnn_face.html)
 
 | Tham số pilot để tạo fixture | Điểm bắt đầu | Kiểm biên |
 |---|---:|---|

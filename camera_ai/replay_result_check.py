@@ -1,7 +1,7 @@
 """Exercise the observation commit boundary against isolated, short-lived replay sessions."""
 
 import asyncio
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,15 +12,21 @@ from .replay import FIXTURE, read_frames
 from .sessions import CAMERA, Sessions
 
 
-async def run_check():
+@asynccontextmanager
+async def isolated_sessions():
     with TemporaryDirectory() as directory:
         path = Path(directory)
         jobs = Jobs(path / "probes.sqlite3")
         try:
             with closing(Sessions(path / "sessions.sqlite3", jobs.check_replay)) as sessions:
-                return await exercise(sessions)
+                yield sessions
         finally:
             await jobs.close()
+
+
+async def run_check():
+    async with isolated_sessions() as sessions:
+        return await exercise(sessions)
 
 
 async def exercise(sessions):

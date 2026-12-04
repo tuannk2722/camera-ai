@@ -80,6 +80,14 @@ Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-geometry-check` tại g�
 
 Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, khung trong ảnh quy về `[14, 12, 14, 8]` pixel. Khung cắt qua đệm quy về `[18, 6, 10, 4]` pixel sau khi bỏ phần đệm. Cả hai khớp tọa độ chuẩn trong giới hạn 1 pixel. Khung nằm trọn trong đệm trả `null`. Ghép mặt với track, cấp lượt cho track và HIL là `NOT_RUN` trong vòng này. [Phép kiểm replay và đệm ngang](tests/test_replay_geometry.py)
 
+### Kiểm nhận diện từng mặt (M1, VIS-01/VIS-02 · một phần AC-09/10)
+
+Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-face-check` để xem kết quả ngay trên frame đầu của từng cảnh replay. Các khung mặt, vector và tên người đều là dữ liệu tổng hợp. CLI dùng phiên OBSERVE và SQLite tạm. Mã thoát 0 khi cả năm cảnh đạt.
+
+Trong cảnh chỉ thấy mặt, kết quả trả tên An cùng tọa độ mặt và `track_id: null`. Khi hai thân người chồng nhau, mặt của An vẫn nhận đúng tên ở cả hai thứ tự phát hiện. Mặt còn lại đồng điểm giữa hai danh tính nên trả `UNRESOLVED`. Cảnh ghép duy nhất trả thêm ID track. Ca STOP trước commit trả danh sách rỗng. Tên trên khung mặt chỉ là kết quả cho frame hiện tại. Quyết định khách đi cùng cần bằng chứng riêng cho lượt và vùng.
+
+Bộ so khớp dùng ngưỡng fixture trong DOMAIN và lấy điểm cao nhất trong các mẫu của từng người. Phép thử dùng vector đã trích xuất sẵn. Độ chính xác trên ảnh camera, hiển thị PWA, bỏ phiếu theo lượt và đường tác động thật là `NOT_RUN`. [Ca kiểm nhận diện](tests/test_face_recognition.py)
+
 ### Cấp nguồn RTSP trên Windows
 
 Chạy bằng tài khoản Windows sẽ mở gateway. Chọn một tên cho mỗi nguồn và nhập URL RTSP vào prompt ẩn. Công cụ tạo file JSON mới trên ổ cục bộ, ngoài repo, với ACL riêng cho tài khoản hiện tại. URL có thể gồm credential đã được chủ nhà cấp. Để thay danh mục, tạo file mới và khởi động lại gateway với đường dẫn mới.
