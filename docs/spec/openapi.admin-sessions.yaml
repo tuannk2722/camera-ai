@@ -1,0 +1,174 @@
+openapi: 3.1.1
+info:
+  title: Camera AI — phiên quan sát trên máy gateway
+  version: 0.1.0
+  description: CLI của operator dùng loopback và fixture tổng hợp. Request có Origin bị từ chối.
+servers:
+  - url: /
+security:
+  - operatorToken: []
+paths:
+  /admin/v1/cameras/{camera_key}/sessions:
+    post:
+      operationId: startLocalSession
+      summary: Bắt đầu phiên OBSERVE có hạn sau khi nhận frame tổng hợp
+      parameters:
+        - {name: camera_key, in: path, required: true, schema: {type: string}, example: example-entry}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 8, maxLength: 128}
+          example: demo-session-001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Start'}
+            example: {duration_s: 30}
+      responses:
+        '201':
+          description: Cùng khóa và tham số trả trạng thái hiện tại của cùng ID với deadline gốc.
+          headers:
+            Location: {required: true, schema: {type: string, format: uri-reference}}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+              examples:
+                active: {$ref: '#/components/examples/Active'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: RESOURCE_BUSY khi đã có phiên active, IDEMPOTENCY_CONFLICT khi đổi tham số cùng khóa.
+          content:
+            application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+        '422': {$ref: '#/components/responses/Invalid'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/v1/sessions/{session_id}:
+    parameters:
+      - {$ref: '#/components/parameters/SessionId'}
+    get:
+      operationId: getLocalSession
+      summary: Lấy trạng thái sau khi đối chiếu deadline
+      responses:
+        '200':
+          description: Snapshot của phiên theo ID.
+          content:
+            application/json: {schema: {$ref: '#/components/schemas/Session'}}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/v1/sessions/{session_id}/stop:
+    parameters:
+      - {$ref: '#/components/parameters/SessionId'}
+    post:
+      operationId: stopLocalSession
+      summary: Dừng đúng ID và trả kết quả cuối khi lặp lại
+      responses:
+        '200':
+          description: Phiên đã dừng, gồm lý do và thời điểm.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+              examples:
+                stopped: {$ref: '#/components/examples/Stopped'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    operatorToken: {type: http, scheme: bearer}
+  parameters:
+    SessionId: {name: session_id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Unauthenticated:
+      description: UNAUTHENTICATED — thiếu hoặc sai token.
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+    Forbidden:
+      description: FORBIDDEN — request có Origin.
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+    NotFound:
+      description: NOT_FOUND — camera hoặc ID phiên chưa biết.
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+    Invalid:
+      description: VALIDATION_FAILED — khóa hoặc đầu vào sai.
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+    Unavailable:
+      description: SQLite lỗi trả SERVICE_UNAVAILABLE. Kiểm nguồn thất bại trả SOURCE_UNAVAILABLE, NO_VALID_FRAME, READ_TIMEOUT, DECODE_FAILED hoặc PROBE_INTERRUPTED.
+      content:
+        application/problem+json: {schema: {$ref: '#/components/schemas/Problem'}}
+  schemas:
+    Start:
+      type: object
+      additionalProperties: false
+      required: [duration_s]
+      properties:
+        duration_s: {type: integer, minimum: 1, maximum: 1800}
+    Session:
+      type: object
+      additionalProperties: false
+      required: [id, camera_key, site_id, purpose, intent, compute_mode, config_rev, duration_s,
+                 started_at, deadline_at, ended_at, state, reason]
+      properties:
+        id: {type: string, format: uuid}
+        camera_key: {const: example-entry}
+        site_id: {const: synthetic-site}
+        purpose: {const: OBSERVE}
+        intent: {const: TIMED}
+        compute_mode: {const: LOCAL}
+        config_rev: {type: string, minLength: 1}
+        duration_s: {type: integer, minimum: 1, maximum: 1800}
+        started_at: {type: string, format: date-time}
+        deadline_at: {type: string, format: date-time}
+        ended_at: {type: [string, 'null'], format: date-time}
+        state: {enum: [ACTIVE, STOPPED]}
+        reason: {enum: [null, OPERATOR_STOPPED, DURATION_REACHED, GATEWAY_RESTARTED]}
+      oneOf:
+        - properties: {state: {const: ACTIVE}, reason: {type: 'null'}, ended_at: {type: 'null'}}
+        - properties: {state: {const: STOPPED}, reason: {type: string}, ended_at: {type: string}}
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: {const: 'about:blank'}
+        title: {type: string}
+        status: {type: integer}
+        code: {type: string}
+        request_id: {type: string, format: uuid}
+  examples:
+    Active:
+      value:
+        id: 27f82913-5096-44d5-8ee3-bfde53509ab3
+        camera_key: example-entry
+        site_id: synthetic-site
+        purpose: OBSERVE
+        intent: TIMED
+        compute_mode: LOCAL
+        config_rev: synthetic-fixture-v1
+        duration_s: 30
+        started_at: '2026-12-04T10:00:00+00:00'
+        deadline_at: '2026-12-04T10:00:30+00:00'
+        ended_at: null
+        state: ACTIVE
+        reason: null
+    Stopped:
+      value:
+        id: 27f82913-5096-44d5-8ee3-bfde53509ab3
+        camera_key: example-entry
+        site_id: synthetic-site
+        purpose: OBSERVE
+        intent: TIMED
+        compute_mode: LOCAL
+        config_rev: synthetic-fixture-v1
+        duration_s: 30
+        started_at: '2026-12-04T10:00:00+00:00'
+        deadline_at: '2026-12-04T10:00:30+00:00'
+        ended_at: '2026-12-04T10:00:10+00:00'
+        state: STOPPED
+        reason: OPERATOR_STOPPED

@@ -18,8 +18,9 @@ SPEC = ROOT / "docs" / "spec"
 
 
 def check_contracts():
-    api = yaml.safe_load((SPEC / "openapi.m0.yaml").read_text(encoding="utf-8"))
-    OpenAPIV31SpecValidator(api).validate()
+    for filename in ("openapi.m0.yaml", "openapi.admin-sessions.yaml"):
+        api = yaml.safe_load((SPEC / filename).read_text(encoding="utf-8"))
+        OpenAPIV31SpecValidator(api).validate()
     schema = json.loads((SPEC / "commissioning.schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
     check = Draft202012Validator(schema, format_checker=FormatChecker())

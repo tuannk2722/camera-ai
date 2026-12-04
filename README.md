@@ -1,6 +1,6 @@
 # Camera AI cho hộ gia đình
 
-Gateway local M0 đọc được replay và RTSP thủ công. Từ PowerShell, người vận hành tạo một job qua CLI, theo dõi hoặc hủy qua HTTP, rồi đọc thống kê giải mã. Fixture trong repo có 24 frame tổng hợp 64 × 48, mã hóa FFV1 trong Matroska ở 12 frame/s.
+Gateway local đọc được replay và RTSP thủ công. Từ PowerShell, người vận hành tạo probe qua CLI, theo dõi hoặc hủy qua HTTP, rồi đọc thống kê giải mã. CLI cũng hỗ trợ phiên quan sát tổng hợp có thời hạn của M1. Fixture trong repo có 24 frame 64 × 48, mã hóa FFV1 trong Matroska ở 12 frame/s.
 
 ## Chạy từ checkout mới
 
@@ -52,6 +52,21 @@ Invoke-RestMethod -Method Get -Uri ($base + $job.Headers['Location']) -Headers $
 ```
 
 API M0 có một site và một quyền operator cục bộ. CLI gửi request đến cùng gateway. Hai job đang đo cùng camera và nguồn dùng chung một bộ đọc, mỗi job đếm frame từ lúc tham gia. Giới hạn cho vòng dev là 16 job đang hoạt động. SQLite giữ khóa retry và kết quả ít nhất 24 giờ. Sau khi tiến trình mất đột ngột, job dở dang kết thúc với `PROBE_INTERRUPTED`.
+
+### Thử phiên quan sát có thời hạn
+
+Giữ gateway đang chạy và dùng cửa sổ operator đã đặt token như hướng dẫn trên. Đoạn sau tạo phiên 30 giây cho camera tổng hợp `example-entry`, xem trạng thái và dừng theo ID.
+
+```powershell
+$sessionKey = [guid]::NewGuid().ToString()
+$session = .\.venv\Scripts\python.exe -m camera_ai session-start --duration-s 30 --key $sessionKey | ConvertFrom-Json
+.\.venv\Scripts\python.exe -m camera_ai session-status $session.id
+.\.venv\Scripts\python.exe -m camera_ai session-stop $session.id
+```
+
+Gateway xác nhận đọc được một frame, trả `ACTIVE` và giữ thời hạn kể cả khi đóng cửa sổ operator. Để thử hết giờ, tạo phiên mới và đọc trạng thái sau deadline. Kết quả là `STOPPED / DURATION_REACHED`. Dừng sớm trả `OPERATOR_STOPPED`. Sau khi gateway khởi động lại với cùng thư mục trạng thái, phiên bị gián đoạn trả `GATEWAY_RESTARTED`. Dùng lại khóa và thời lượng để lấy đúng phiên. Một khóa mới trong khi phiên đang chạy trả `409 RESOURCE_BUSY`.
+
+Thời lượng thử là 1–1800 giây. Phiên chạy với `OBSERVE / LOCAL / TIMED`. Trạng thái `ACTIVE` cho biết phiên còn hiệu lực. Kiểm nguồn chỉ đọc tới frame đầu. Nhật ký và khóa retry nằm trong `sessions.sqlite3` dưới `--state-dir`. [Hợp đồng quản trị loopback](docs/spec/openapi.admin-sessions.yaml)
 
 ### Cấp nguồn RTSP trên Windows
 
@@ -105,4 +120,4 @@ PyAV cung cấp decoder FFmpeg cho lát cắt này. Script sinh fixture chỉ d�
 
 **Đã chốt vòng đo nguồn M0.** Khi bàn giao, ghi riêng theo model, firmware và điều kiện mạng ba khả năng: đọc được hình, xem đồng thời bằng app hãng và tự phục hồi sau gián đoạn. Trên Uho-S2E đã thử, gateway đọc được luồng chính 1080p qua UDP và TCP. App hãng mất kết nối khi máy tính đang đọc luồng và xem lại được sau khi dừng luồng đó. Phục hồi trên camera thật còn ở trạng thái `NOT_RUN`; phần này được đối chiếu lại khi nghiệm thu thiết bị. [Biên bản Uho-S2E](docs/verification/m0-uho-s2e.md) · [Bằng chứng reconnect tổng hợp](docs/verification/m0-rtsp.md)
 
-**Vòng phát triển tiếp theo** là phiên giám sát cục bộ ở M1 (SES-01 / AC-07). Lát cắt đầu tiên cho phép bắt đầu một phiên có thời hạn, dừng thủ công và kiểm tra phiên kết thúc khi hết giờ. [Lộ trình và tiêu chí nghiệm thu](docs/spec/VERIFICATION.md)
+**M1 · SES-01 / AC-07.** CLI cục bộ đã có vòng đời phiên quan sát có thời hạn trên fixture tổng hợp. Phạm vi và kết quả kiểm STOP, deadline và khởi động lại nằm trong [biên bản M1](docs/verification/m1-local-timed-sessions.md). [Lộ trình và tiêu chí nghiệm thu](docs/spec/VERIFICATION.md)

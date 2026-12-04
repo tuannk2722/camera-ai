@@ -11,18 +11,23 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .jobs import Jobs, Problem
+from .sessions import Sessions
 
 
-class ProbeInput(BaseModel):
+class DurationInput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    camera_key: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")]
-    duration_s: Annotated[int, Field(ge=1, le=1800)] = 30
+    duration_s: Annotated[int, Field(ge=1, le=1800)]
 
     @field_validator("duration_s", mode="before")
     @classmethod
     def schema_integer(cls, value):
         # JSON Schema considers 1 and 1.0 the same integer, but never accepts true or "1".
         return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+class ProbeInput(DurationInput):
+    camera_key: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")]
+    duration_s: Annotated[int, Field(ge=1, le=1800)] = 30
 
 
 class ReplayInput(ProbeInput):
@@ -44,7 +49,11 @@ def create_app(db_path: Path, token: str, *, secrets_file: Path | None = None) -
     async def lifespan(app):
         app.state.jobs = Jobs(db_path, secrets_file=secrets_file)
         try:
-            yield
+            app.state.sessions = Sessions(db_path.with_name("sessions.sqlite3"), app.state.jobs.check_replay)
+            try:
+                yield
+            finally:
+                app.state.sessions.close()
         finally:
             await app.state.jobs.close()
 
@@ -100,5 +109,20 @@ def create_app(db_path: Path, token: str, *, secrets_file: Path | None = None) -
     @app.delete("/api/v1/probes/{probe_id}", dependencies=[Depends(operator)])
     async def cancel(probe_id: str):
         return app.state.jobs.finish(canonical_id(probe_id), "OPERATOR_CANCELLED")
+
+    @app.post("/admin/v1/cameras/{camera_key}/sessions", status_code=201, dependencies=[Depends(operator)])
+    async def start_session(camera_key: str, body: DurationInput, response: Response,
+                            key: Annotated[str, Header(alias="Idempotency-Key", min_length=8, max_length=128)]):
+        result = await app.state.sessions.start(camera_key, key, body.duration_s)
+        response.headers["Location"] = f"/admin/v1/sessions/{result['id']}"
+        return result
+
+    @app.get("/admin/v1/sessions/{session_id}", dependencies=[Depends(operator)])
+    async def session_status(session_id: str):
+        return app.state.sessions.get(canonical_id(session_id))
+
+    @app.post("/admin/v1/sessions/{session_id}/stop", dependencies=[Depends(operator)])
+    async def stop_session(session_id: str):
+        return app.state.sessions.stop(canonical_id(session_id))
 
     return app
