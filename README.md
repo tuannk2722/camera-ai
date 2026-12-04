@@ -72,7 +72,7 @@ Thời lượng thử là 1–1800 giây. Phiên chạy với `OBSERVE / LOCAL /
 
 Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-result-check` từ gốc repo. Lệnh mở fixture tổng hợp, tạo phiên và SQLite tạm riêng, rồi in JSON theo từng ca. Có thể chạy khi gateway của nhà đang tắt. Worker tính tổng giá trị pixel và chờ cho tới khi ca thử cho phép trả kết quả.
 
-Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, hai ca frame hợp lệ và frame đầu của epoch mới đều công bố một kết quả thử. Mười ca còn lại công bố 0 kết quả, gồm STOP, hết hạn phiên, frame quá cũ, đổi epoch/config/gallery/policy/model, frame trùng và frame đảo thứ tự. Kết quả chỉ tồn tại trong RAM. Gallery và model dùng revision tổng hợp. Phiếu nhận diện, HIL và đường phát tác động thật là `NOT_RUN`. [Phép kiểm CLI](tests/test_replay_result.py)
+Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, lệnh công bố kết quả cho 2/16 ca (frame hợp lệ và frame đầu của epoch mới). 14 ca còn lại công bố 0 kết quả. Các ca này gồm STOP, hết hạn phiên hoặc frame, đổi phạm vi, khôi phục revision cũ, frame trùng hoặc đảo thứ tự, và phản hồi sai request ID, frame hoặc model-space. Gateway giữ khóa frame và deadline từ lúc giao việc. Kết quả thử chỉ tồn tại trong RAM. Gallery và model dùng revision tổng hợp. Phiếu nhận diện, HIL và đường phát tác động thật là `NOT_RUN`. [Phép kiểm CLI](tests/test_replay_result.py)
 
 ### Cấp nguồn RTSP trên Windows
 
