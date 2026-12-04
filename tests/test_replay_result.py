@@ -15,7 +15,9 @@ class ReplayResultTest(unittest.TestCase):
                     "config": "SCOPE_CHANGED", "gallery": "SCOPE_CHANGED",
                     "policy": "SCOPE_CHANGED", "model": "SCOPE_CHANGED",
                     "reordered": "OUT_OF_ORDER", "duplicate": "OUT_OF_ORDER",
-                    "stale": "FRAME_EXPIRED"}
+                    "stale": "FRAME_EXPIRED", "wrong_request": "RESULT_MISMATCH",
+                    "wrong_frame": "RESULT_MISMATCH", "wrong_model": "RESULT_MISMATCH",
+                    "restored_scope": "SCOPE_CHANGED"}
         self.assertEqual({name: row["reason"] for name, row in results.items()}, expected)
         for row in results.values():
             self.assertEqual(row["published"], int(row["reason"] == "ACCEPTED"))

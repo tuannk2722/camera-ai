@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .jobs import Jobs
-from .observation_commit import ObservationCommit, ObservationScope
+from .observation_commit import FrameKey, ObservationCommit, ObservationScope
 from .replay import FIXTURE, read_frames
 from .sessions import CAMERA, Sessions
 
@@ -27,7 +27,9 @@ async def exercise(sessions):
     results = {}
     changes = {"config": "config_rev", "gallery": "gallery_rev",
                "policy": "policy_rev", "model": "model_space"}
-    for case in ("valid", *changes, "epoch", "new_epoch", "duplicate", "reordered", "stale", "stop", "expired"):
+    cases = ("valid", *changes, "epoch", "new_epoch", "duplicate", "reordered", "stale", "stop", "expired",
+             "wrong_request", "wrong_frame", "wrong_model", "restored_scope")
+    for case in cases:
         session = await sessions.start(CAMERA, case, 1 if case == "expired" else 30)
         with closing(read_frames(FIXTURE, CAMERA)) as frames:
             first, second = next(frames), next(frames)
@@ -37,13 +39,23 @@ async def exercise(sessions):
         published = []
         if case in ("duplicate", "reordered", "new_epoch"):
             prior = first if case == "duplicate" else second
-            if gate.commit(scope, prior, 5000, lambda: published.append(sum(prior.image_handle))) != "ACCEPTED":
+            request = gate.issue(prior, 5000)
+            if gate.commit(request, request.reply_key, lambda: published.append(sum(prior.image_handle))) != "ACCEPTED":
                 raise RuntimeError("Initial replay observation could not be committed")
         if case == "new_epoch":
             with closing(read_frames(FIXTURE, CAMERA)) as frames:
                 first = next(frames)
             scope = replace(scope, stream_epoch=first.stream_epoch)
             gate.update_scope(scope)
+
+        request = gate.issue(first, 1 if case == "stale" else 5000)
+        reply = request.reply_key
+        if case == "wrong_request":
+            reply = gate.issue(first, 5000).reply_key
+        elif case == "wrong_frame":
+            reply = replace(reply, frame_key=FrameKey.from_frame(second))
+        elif case == "wrong_model":
+            reply = replace(reply, model_space="other-model")
 
         release = asyncio.Event()
         received = asyncio.Event()
@@ -52,8 +64,7 @@ async def exercise(sessions):
             value = sum(first.image_handle)
             received.set()
             await release.wait()
-            return gate.commit(scope, first, 1 if case == "stale" else 5000,
-                               lambda: published.append(value))
+            return gate.commit(request, reply, lambda: published.append(value))
 
         before = len(published)
         async with asyncio.TaskGroup() as group:
@@ -61,6 +72,9 @@ async def exercise(sessions):
             await received.wait()
             if case in changes:
                 gate.update_scope(replace(scope, **{changes[case]: "changed"}))
+            elif case == "restored_scope":
+                gate.update_scope(replace(scope, gallery_rev="gallery-2"))
+                gate.update_scope(scope)
             elif case == "epoch":
                 with closing(read_frames(FIXTURE, CAMERA)) as frames:
                     gate.update_scope(replace(scope, stream_epoch=next(frames).stream_epoch))
