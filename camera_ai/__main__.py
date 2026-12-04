@@ -36,7 +36,19 @@ def main():
     commands.add_parser("session-status", help="Xem trạng thái phiên").add_argument("id", type=UUID)
     commands.add_parser("session-stop", help="Dừng phiên theo ID").add_argument("id", type=UUID)
     commands.add_parser("replay-result-check", help="Kiểm kết quả worker AC-08 bằng replay cô lập")
+    commands.add_parser("replay-geometry-check", help="Kiểm tọa độ khung AC-09 trên replay tổng hợp")
     args = parser.parse_args()
+    if args.command == "replay-geometry-check":
+        from .replay import SourceError
+        from .replay_geometry_check import run_check
+
+        try:
+            boxes, passed = run_check()
+        except SourceError as exc:
+            print(json.dumps({"code": exc.reason}))
+            return 1
+        print(json.dumps(boxes))
+        return int(not passed)
     if args.command == "replay-result-check":
         import asyncio
         from .jobs import Problem

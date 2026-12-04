@@ -74,6 +74,12 @@ Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-result-check` từ gốc 
 
 Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, lệnh công bố kết quả cho 2/16 ca (frame hợp lệ và frame đầu của epoch mới). 14 ca còn lại công bố 0 kết quả. Các ca này gồm STOP, hết hạn phiên hoặc frame, đổi phạm vi, khôi phục revision cũ, frame trùng hoặc đảo thứ tự, và phản hồi sai request ID, frame hoặc model-space. Gateway giữ khóa frame và deadline từ lúc giao việc. Kết quả thử chỉ tồn tại trong RAM. Gallery và model dùng revision tổng hợp. Phiếu nhận diện, HIL và đường phát tác động thật là `NOT_RUN`. [Phép kiểm CLI](tests/test_replay_result.py)
 
+### Kiểm tọa độ sau crop và letterbox (M1, VIS-01 / AC-09)
+
+Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-geometry-check` tại gốc repo. CLI đọc frame đầu của fixture 64 × 48 và dùng ba khung đầu vào tổng hợp. Phép thử mô tả một crop `[8, 6, 40, 24]` trên ảnh nguồn, resize thành 60 × 36 và thêm 12 pixel đệm ở trên và dưới. CLI in khung `[x, y, w, h]` chuẩn hóa theo ảnh nguồn và trả mã thoát 0 khi cả ba ca khớp kết quả mong đợi.
+
+Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, khung trong ảnh quy về `[14, 12, 14, 8]` pixel. Khung cắt qua đệm quy về `[18, 6, 10, 4]` pixel sau khi bỏ phần đệm. Cả hai khớp tọa độ chuẩn trong giới hạn 1 pixel. Khung nằm trọn trong đệm trả `null`. Ghép mặt với track, cấp lượt cho track và HIL là `NOT_RUN` trong vòng này. [Phép kiểm replay và đệm ngang](tests/test_replay_geometry.py)
+
 ### Cấp nguồn RTSP trên Windows
 
 Chạy bằng tài khoản Windows sẽ mở gateway. Chọn một tên cho mỗi nguồn và nhập URL RTSP vào prompt ẩn. Công cụ tạo file JSON mới trên ổ cục bộ, ngoài repo, với ACL riêng cho tài khoản hiện tại. URL có thể gồm credential đã được chủ nhà cấp. Để thay danh mục, tạo file mới và khởi động lại gateway với đường dẫn mới.
