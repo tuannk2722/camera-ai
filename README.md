@@ -68,6 +68,12 @@ Gateway xác nhận đọc được một frame, trả `ACTIVE` và giữ thời
 
 Thời lượng thử là 1–1800 giây. Phiên chạy với `OBSERVE / LOCAL / TIMED`. Trạng thái `ACTIVE` cho biết phiên còn hiệu lực. Kiểm nguồn chỉ đọc tới frame đầu. Nhật ký và khóa retry nằm trong `sessions.sqlite3` dưới `--state-dir`. [Hợp đồng quản trị loopback](docs/spec/openapi.admin-sessions.yaml)
 
+### Kiểm kết quả worker đến muộn (M1, SES-02 / AC-08)
+
+Chạy `.\.venv\Scripts\python.exe -m camera_ai replay-result-check` từ gốc repo. Lệnh mở fixture tổng hợp, tạo phiên và SQLite tạm riêng, rồi in JSON theo từng ca. Có thể chạy khi gateway của nhà đang tắt. Worker tính tổng giá trị pixel và chờ cho tới khi ca thử cho phép trả kết quả.
+
+Ngày 04/12/2026, trên Windows x64 với CPython 3.14.2, hai ca frame hợp lệ và frame đầu của epoch mới đều công bố một kết quả thử. Mười ca còn lại công bố 0 kết quả, gồm STOP, hết hạn phiên, frame quá cũ, đổi epoch/config/gallery/policy/model, frame trùng và frame đảo thứ tự. Kết quả chỉ tồn tại trong RAM. Gallery và model dùng revision tổng hợp. Phiếu nhận diện, HIL và đường phát tác động thật là `NOT_RUN`. [Phép kiểm CLI](tests/test_replay_result.py)
+
 ### Cấp nguồn RTSP trên Windows
 
 Chạy bằng tài khoản Windows sẽ mở gateway. Chọn một tên cho mỗi nguồn và nhập URL RTSP vào prompt ẩn. Công cụ tạo file JSON mới trên ổ cục bộ, ngoài repo, với ACL riêng cho tài khoản hiện tại. URL có thể gồm credential đã được chủ nhà cấp. Để thay danh mục, tạo file mới và khởi động lại gateway với đường dẫn mới.
