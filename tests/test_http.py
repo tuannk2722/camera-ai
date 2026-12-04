@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 import httpx
@@ -18,15 +19,17 @@ import uvicorn
 import yaml
 
 from camera_ai.api import create_app
+from camera_ai.replay import CATALOG
 
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUT = {"adapter": "replay", "source_ref": "fixture://entry-synthetic", "camera_key": "entry"}
 CONTRACT = yaml.safe_load((ROOT / "docs/spec/openapi.m0.yaml").read_text(encoding="utf-8"))
+SESSION_CONTRACT = yaml.safe_load((ROOT / "docs/spec/openapi.admin-sessions.yaml").read_text(encoding="utf-8"))
 
 
-def check_body(response, name):
-    schema = {"$ref": f"#/components/schemas/{name}", "components": CONTRACT["components"]}
+def check_body(response, name, contract=CONTRACT):
+    schema = {"$ref": f"#/components/schemas/{name}", "components": contract["components"]}
     Draft202012Validator(schema, format_checker=FormatChecker()).validate(response.json())
 
 
@@ -113,6 +116,72 @@ class GatewayTest(unittest.TestCase):
         self.assertEqual(result.json()["reason"], "SOURCE_UNAVAILABLE")
         self.assertEqual(result.json()["stats"]["valid_frames"], 0)
         self.assertIsNone(result.json()["stats"]["width"])
+
+    def test_local_session_retry_and_targeted_stop(self):
+        path = "/admin/v1/cameras/example-entry/sessions"
+        body = {"duration_s": 30}
+        key = {"Idempotency-Key": str(uuid4())}
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            attempts = list(pool.map(lambda _: self.client.post(path, json=body, headers=key), range(2)))
+        for response in attempts:
+            self.assertEqual(response.status_code, 201, response.text)
+            check_body(response, "Session", SESSION_CONTRACT)
+        session = attempts[0].json()
+        self.assertEqual(session, attempts[1].json())
+        self.assertEqual((session["purpose"], session["intent"], session["state"]),
+                         ("OBSERVE", "TIMED", "ACTIVE"))
+        location = attempts[0].headers["Location"]
+        self.assertEqual(self.client.get(location).json(), session)
+        conflict = self.client.post(path, json={"duration_s": 31}, headers=key)
+        self.assertEqual((conflict.status_code, conflict.json()["code"]), (409, "IDEMPOTENCY_CONFLICT"))
+        new_key = {"Idempotency-Key": str(uuid4())}
+        self.assertEqual(self.client.post(path, json=body, headers=new_key).status_code, 409)
+        response = self.client.post(location + "/stop")
+        check_body(response, "Session", SESSION_CONTRACT)
+        stopped = response.json()
+        self.assertEqual((stopped["state"], stopped["reason"]), ("STOPPED", "OPERATOR_STOPPED"))
+        second = self.client.post(path, json=body, headers=new_key)
+        self.assertEqual(second.status_code, 201)
+        self.assertEqual(self.client.post(location + "/stop").json(), stopped)
+        self.assertEqual(self.client.get(second.headers["Location"]).json()["state"], "ACTIVE")
+        self.assertEqual(self.client.post(path, json=body, headers=key).json(), stopped)
+        self.client.post(second.headers["Location"] + "/stop").raise_for_status()
+
+    def test_local_session_permissions_validation_and_source_errors(self):
+        path = "/admin/v1/cameras/example-entry/sessions"
+        key = {"Idempotency-Key": str(uuid4())}
+        body = {"duration_s": 30}
+        missing = f"/admin/v1/sessions/{uuid4()}"
+        for method, url in (("POST", path), ("GET", missing), ("POST", missing + "/stop")):
+            for headers, status, code in (({"Authorization": "Bearer invalid"}, 401, "UNAUTHENTICATED"),
+                                          ({"Origin": "http://example.invalid"}, 403, "FORBIDDEN")):
+                res = self.client.request(method, url, json=body, headers=key | headers)
+                self.problem(res, status, code)
+                check_body(res, "Problem", SESSION_CONTRACT)
+        self.problem(self.client.get(missing), 404, "NOT_FOUND")
+        self.problem(self.client.post(missing + "/stop"), 404, "NOT_FOUND")
+        self.problem(self.client.post(path.replace("example-entry", "other"), json=body, headers=key), 404, "NOT_FOUND")
+        for invalid in ({}, {"duration_s": True}, {"duration_s": 1801}, {"duration_s": "1"},
+                        {"duration_s": 0}, dict(body, purpose="MONITOR")):
+            self.problem(self.client.post(path, json=invalid, headers=key), 422, "VALIDATION_FAILED")
+        self.problem(self.client.post(path, json=body), 422, "VALIDATION_FAILED")
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "input.mkv"
+            with patch.dict(CATALOG, {"fixture://entry-synthetic": fixture}):
+                for reason in ("SOURCE_UNAVAILABLE", "DECODE_FAILED"):
+                    response = self.client.post(path, json=body, headers=key)
+                    self.assertEqual((response.status_code, response.json()["code"]), (503, reason))
+                    check_body(response, "Problem", SESSION_CONTRACT)
+                    self.assertNotIn(tmp, response.text)
+                    fixture.write_bytes(b"invalid")
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            replies = list(pool.map(lambda k: self.client.post(path, json=body, headers=k),
+                                    (key, {"Idempotency-Key": str(uuid4())})))
+        self.assertEqual(sorted(res.status_code for res in replies), [201, 409])
+        winner = next(res for res in replies if res.status_code == 201)
+        loser = next(res for res in replies if res.status_code == 409)
+        self.assertEqual(loser.json()["code"], "RESOURCE_BUSY")
+        self.client.post(winner.headers["Location"] + "/stop").raise_for_status()
 
     def test_cli_and_http_retrieve_same_terminal_result(self):
         key = str(uuid4())

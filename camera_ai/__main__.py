@@ -14,7 +14,7 @@ def main():
     for output in (sys.stdout, sys.stderr):
         if not output.isatty():
             output.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Camera AI · M0 source probe")
+    parser = argparse.ArgumentParser(description="Camera AI · Probe và phiên quan sát cục bộ")
     parser.add_argument("--port", type=int, default=8765)
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve", help="Mở gateway trên 127.0.0.1")
@@ -30,6 +30,11 @@ def main():
     probe.add_argument("--no-wait", action="store_true")
     for name in ("get", "cancel"):
         commands.add_parser(name).add_argument("id", type=UUID)
+    session = commands.add_parser("session-start", help="Bắt đầu phiên quan sát cho camera tổng hợp example-entry")
+    session.add_argument("--duration-s", type=int, required=True, help="Thời hạn từ 1 đến 1800 giây")
+    session.add_argument("--key", help="Dùng lại khóa để lấy cùng phiên và thời hạn")
+    commands.add_parser("session-status", help="Xem trạng thái phiên").add_argument("id", type=UUID)
+    commands.add_parser("session-stop", help="Dừng phiên theo ID").add_argument("id", type=UUID)
     args = parser.parse_args()
     token = os.environ.get("CAMERA_AI_OPERATOR_TOKEN")
     if not token or not token.isascii() or not token.isprintable() or any(c.isspace() for c in token):
@@ -66,6 +71,14 @@ def main():
                         break
                     sleep(0.1)
                     response = client.get(f"/api/v1/probes/{snapshot['id']}")
+            elif args.command == "session-start":
+                response = client.post("/admin/v1/cameras/example-entry/sessions",
+                                       json={"duration_s": args.duration_s},
+                                       headers={"Idempotency-Key": args.key or str(uuid4())})
+            elif args.command == "session-status":
+                response = client.get(f"/admin/v1/sessions/{args.id}")
+            elif args.command == "session-stop":
+                response = client.post(f"/admin/v1/sessions/{args.id}/stop")
             else:
                 path = f"/api/v1/probes/{args.id}"
                 response = client.get(path) if args.command == "get" else client.delete(path)

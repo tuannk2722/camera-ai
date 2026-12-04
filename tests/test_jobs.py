@@ -4,12 +4,13 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from uuid import uuid4
 
 from camera_ai.jobs import Jobs, MAX_ACTIVE, Problem, RETRY_WINDOW_S
-from camera_ai.replay import read_frames
+from camera_ai.replay import SourceError, read_frames
 
 
 INPUT = {"adapter": "replay", "source_ref": "fixture://entry-synthetic",
@@ -21,6 +22,46 @@ class JobsTest(unittest.IsolatedAsyncioTestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.path = Path(directory.name) / "jobs.sqlite3"
+
+    async def test_source_check_shares_probe_and_keeps_event_loop_free(self):
+        opens = []
+        release = threading.Event()
+
+        def reader(path, camera):
+            opens.append(camera)
+            if not release.wait(2):
+                raise SourceError("READ_TIMEOUT")
+            yield from read_frames(path, camera)
+
+        jobs = Jobs(self.path, reader)
+        self.addAsyncCleanup(jobs.close)
+        probe = jobs.start("share-with-session", INPUT)
+        check = asyncio.create_task(jobs.check_replay(INPUT["camera_key"], INPUT["source_ref"]))
+        try:
+            async with asyncio.timeout(1):
+                while not opens:
+                    await asyncio.sleep(.01)
+            self.assertFalse(check.done())
+            self.assertEqual(jobs.finish(probe["id"], "OPERATOR_CANCELLED")["state"], "CANCELLED")
+        finally:
+            release.set()
+        await asyncio.wait_for(check, 1)
+        self.assertEqual(opens, ["entry"])
+        await asyncio.gather(*jobs.readers.values())
+        self.assertFalse(jobs.readers)
+
+    async def test_source_check_reports_decoder_error_and_releases_reader(self):
+        def broken_reader(path, camera):
+            raise SourceError("DECODE_FAILED")
+            yield
+
+        jobs = Jobs(self.path, broken_reader)
+        self.addAsyncCleanup(jobs.close)
+        with self.assertRaises(Problem) as caught:
+            await jobs.check_replay(INPUT["camera_key"], INPUT["source_ref"])
+        self.assertEqual((caught.exception.status, caught.exception.code), (503, "DECODE_FAILED"))
+        await asyncio.sleep(0)
+        self.assertFalse(jobs.readers)
 
     async def test_two_probes_share_reader_and_cancel_independently(self):
         opens = []
